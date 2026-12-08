@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+const DIST_DIR = path.join(REPO_ROOT, "apps", "web", "dist");
+const OUT_DIR = path.join(REPO_ROOT, "docs", "custom-ui-screenshots");
+
+const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
+const { chromium } = require("playwright");
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+};
+
+const MOCK_HANDOFF_HTML = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { margin: 0; background: #0c1018; color: #f3f4f6; font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
+  .card { width: 420px; border: 1px solid rgba(255,255,255,0.12); background: #131926; border-radius: 16px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
+  .badge { display: inline-block; font-size: 11px; color: #38bdf8; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  p { font-size: 12px; color: #9ca3af; margin: 0 0 14px; line-height: 1.45; }
+  .otp { display: flex; gap: 8px; margin-bottom: 14px; }
+  .box { flex: 1; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #0b0f17; border: 1px solid rgba(255,255,255,0.16); font-size: 17px; font-weight: 600; color: #fff; }
+  .btn { width: 100%; height: 34px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; font-weight: 600; font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Live headless browser tab · linkedin / jobs</span>
+    <h1>Check your email for the 6-digit security code</h1>
+    <p>Enter the one-time verification code sent to a***@gmail.com to finish your Senior Engineer application.</p>
+    <div class="otp">
+      <div class="box">4</div>
+      <div class="box">8</div>
+      <div class="box">2</div>
+      <div class="box">9</div>
+      <div class="box">1</div>
+      <div class="box">•</div>
+    </div>
+    <button class="btn">Verify &amp; Continue</button>
+  </div>
+</body>
+</html>`;
+
+const MOCK_GATE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="192" viewBox="0 0 320 192">
+  <rect width="320" height="192" fill="#0f172a" />
+  <rect x="16" y="16" width="288" height="160" rx="10" fill="#1e293b" stroke="#334155" />
+  <text x="32" y="46" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Review Senior Engineer Application</text>
+  <rect x="32" y="64" width="256" height="10" rx="4" fill="#334155" />
+  <rect x="32" y="84" width="190" height="10" rx="4" fill="#334155" />
+  <rect x="32" y="118" width="142" height="36" rx="8" fill="#16a34a" stroke="#f59e0b" stroke-width="2.5" />
+  <text x="52" y="140" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Submit application</text>
+</svg>`;
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
+      if (reqUrl.pathname === "/__mock-handoff.html") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        return res.end(MOCK_HANDOFF_HTML);
+      }
+      if (reqUrl.pathname === "/__mock-gate.png") {
+        res.writeHead(200, { "Content-Type": "image/svg+xml" });
+        return res.end(MOCK_GATE_SVG);
+      }
+
+      const rel = reqUrl.pathname === "/" ? "index.html" : reqUrl.pathname.replace(/^\/+/, "");
+      let filePath = path.resolve(DIST_DIR, rel);
+      if (!filePath.startsWith(path.resolve(DIST_DIR))) {
+        res.writeHead(403);
+        return res.end("Forbidden");
+      }
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(DIST_DIR, "index.html");
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream" });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
+async function main() {
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const { server, port } = await startStaticServer();
+  const baseUrl = `http://127.0.0.1:${port}/`;
+
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  });
+
+  const shots = [
+    { view: "1", file: "01-sidebar-limits-surf-today.png", height: 800 },
+    { view: "2", file: "02-composer-tint-triage-and-rail.png", height: 800 },
+    { view: "3", file: "03-surf-inline-handoff-and-gate.png", height: 960 },
+    { view: "4", file: "04-project-tickers-and-fanout.png", height: 800 },
+    { view: "5", file: "05-privacy-mode-toggle.png", height: 800 },
+  ];
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    for (const shot of shots) {
+      await page.setViewportSize({ width: 1280, height: shot.height });
+      const target = `${baseUrl}?view=${shot.view}#custom-ui-showcase`;
+      await page.goto("about:blank");
+      await page.goto(target, { waitUntil: "networkidle" });
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: path.join(OUT_DIR, shot.file), fullPage: false });
+      console.log(`Captured ${shot.file}`);
+    }
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

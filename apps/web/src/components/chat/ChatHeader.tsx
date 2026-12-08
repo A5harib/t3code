@@ -51,6 +51,9 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+// [custom-ui]
+import { FanOutHeaderPill } from "~/custom/FanOutBoard";
+import { ProjectHeaderTicker } from "~/custom/ProjectHeaderTicker";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -427,6 +430,15 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {/* // [custom-ui] */}
+      <ProjectHeaderTicker
+        projectName={activeProjectName ?? activeProject?.title ?? null}
+        workspaceRoot={activeProjectCwd}
+      />
+      <FanOutHeaderPill
+        environmentId={activeThreadEnvironmentId}
+        threadId={activeThreadId}
+      />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

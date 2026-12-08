@@ -16,6 +16,97 @@ import { markdownTree } from "~/markdown/wordsHast";
 
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
+// [custom-ui]
+export type TimelineJumpKind = "user" | "media" | "assistant_final";
+
+export interface TimelineJumpRailItem {
+  readonly id: string;
+  readonly rowIndex: number;
+  readonly kind: TimelineJumpKind;
+  readonly preview: string;
+}
+
+const MARKDOWN_MEDIA_RE = /!\[[^\]]*\]\([^)]+\)/;
+
+function hasUserOrAssistantMedia(row: Extract<MessagesTimelineRow, { kind: "message" }>): boolean {
+  if ((row.message.attachments?.length ?? 0) > 0) return true;
+  return MARKDOWN_MEDIA_RE.test(row.message.text ?? "");
+}
+
+export function deriveTimelineJumpRailItems(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+): TimelineJumpRailItem[] {
+  const items: TimelineJumpRailItem[] = [];
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (!row) continue;
+
+    if (row.kind === "html-render") {
+      items.push({
+        id: `${row.id}:media`,
+        rowIndex: index,
+        kind: "media",
+        preview: row.htmlRender.title || "HTML preview",
+      });
+      continue;
+    }
+
+    if (row.kind === "viewed-images") {
+      items.push({
+        id: `${row.id}:media`,
+        rowIndex: index,
+        kind: "media",
+        preview: `${row.images.length} viewed image${row.images.length === 1 ? "" : "s"}`,
+      });
+      continue;
+    }
+
+    if (row.kind !== "message") continue;
+
+    if (row.message.role === "user") {
+      const compact = (row.message.text ?? "").replace(/\s+/g, " ").trim();
+      items.push({
+        id: `${row.id}:user`,
+        rowIndex: index,
+        kind: "user",
+        preview: compact.slice(0, 90) || "User message",
+      });
+      if ((row.message.attachments?.length ?? 0) > 0) {
+        items.push({
+          id: `${row.id}:user-media`,
+          rowIndex: index,
+          kind: "media",
+          preview: `${row.message.attachments?.length ?? 0} attachment(s)`,
+        });
+      }
+      continue;
+    }
+
+    if (row.message.role === "assistant") {
+      if (hasUserOrAssistantMedia(row)) {
+        items.push({
+          id: `${row.id}:media`,
+          rowIndex: index,
+          kind: "media",
+          preview: "Media / attachment in reply",
+        });
+      }
+      if (row.showAssistantMeta) {
+        const compact = (row.message.text ?? "").replace(/\s+/g, " ").trim();
+        items.push({
+          id: `${row.id}:final`,
+          rowIndex: index,
+          kind: "assistant_final",
+          preview: compact.slice(0, 90) || "Final reply",
+        });
+      }
+    }
+  }
+
+  return items;
+}
+
 export interface TimelineMinimapItem {
   readonly id: string;
   readonly rowIndex: number;

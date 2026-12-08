@@ -117,6 +117,13 @@ import {
   setFileDragActive,
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
+// [custom-ui]
+import {
+  AccountDot,
+  computeStallMinutes,
+  StallBadge,
+  useMinuteTick,
+} from "~/custom/SidebarThreadEnhancements";
 import {
   ThreadLinkedIssueBadgeControl,
   ThreadPullRequestBadgeControl,
@@ -1018,6 +1025,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const prStatus = prStatusIndicator(pr, linkedPullRequestStatus?.sourceControlProvider, messages);
 
   const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  // [custom-ui]
+  const isWorkingForStall = status === "preparing" || status === "working";
+  const nowMinuteTick = useMinuteTick(isWorkingForStall);
+  const stallActivityIso = resolveThreadActivityTimestamp(thread);
+  const stallActivityMs = stallActivityIso ? Date.parse(stallActivityIso) : null;
+  const stallMinutes = computeStallMinutes(
+    isWorkingForStall,
+    stallActivityMs !== null && Number.isFinite(stallActivityMs) ? stallActivityMs : null,
+    nowMinuteTick,
+  );
   const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const showInstanceBadge =
     providerEntry !== null &&
@@ -1824,6 +1841,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               tabIndex={0}
               data-sidebar-row={threadKey}
               data-sidebar-parent={props.navigationParent}
+              // [custom-ui]
+              data-custom-stalled={stallMinutes !== null ? "true" : undefined}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
               data-testid={
@@ -1873,6 +1892,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {outline ? projectFavicon : null}
+            {/* // [custom-ui] */}
+            <AccountDot providerInstanceId={modelInstanceId} />
             {draftIndicator}
             {title}
             {outline ? (
@@ -1883,6 +1904,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
+            {/* // [custom-ui] */}
+            {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2096,6 +2119,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={accessibility.label}
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
+            // [custom-ui]
+            data-custom-stalled={stallMinutes !== null ? "true" : undefined}
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
             onClick={handleClick}
@@ -2131,8 +2156,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
             >
+              {/* // [custom-ui] */}
+              <AccountDot providerInstanceId={modelInstanceId} />
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
+              {/* // [custom-ui] */}
+              {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
               {/* Left of the status slot, the pin would slide when hover swaps the
                   label for the wider row controls. */}
               {pinIndicator}
@@ -2339,6 +2368,16 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     currentGitBranch: visibleGitStatus?.refName ?? null,
   });
   const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  // [custom-ui]
+  const isWorkingForStall = status === "preparing" || status === "working";
+  const nowMinuteTick = useMinuteTick(isWorkingForStall);
+  const stallActivityIso = resolveThreadActivityTimestamp(thread);
+  const stallActivityMs = stallActivityIso ? Date.parse(stallActivityIso) : null;
+  const stallMinutes = computeStallMinutes(
+    isWorkingForStall,
+    stallActivityMs !== null && Number.isFinite(stallActivityMs) ? stallActivityMs : null,
+    nowMinuteTick,
+  );
   const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const showInstanceBadge =
     providerEntry !== null &&
@@ -2400,6 +2439,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             aria-current={accessibility.current}
             aria-describedby={`${props.resultId}-pr`}
             aria-label={accessibility.label}
+            // [custom-ui]
+            data-custom-stalled={stallMinutes !== null ? "true" : undefined}
             {...dragListeners}
             onMouseMove={props.onHighlight}
             // Focus stays in the search box, as for Enter. A focused result would lose focus as
@@ -2444,6 +2485,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         ) : null}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
+            {/* // [custom-ui] */}
+            <AccountDot providerInstanceId={modelInstanceId} />
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
               className={cn(
@@ -2469,6 +2512,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 settled={props.isSettled}
               />
             </span>
+            {/* // [custom-ui] */}
+            {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
             <span className="min-w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
               <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
             </span>

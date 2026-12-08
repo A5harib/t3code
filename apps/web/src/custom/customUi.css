@@ -1,0 +1,205 @@
+/* Custom UI layer for T3 Code (matches t3-lifted dark glass aesthetics) */
+
+/* --- Feature #6: Privacy Mode (Alt+Shift+P + toggle, default OFF) --- */
+/* Override t3-lifted.json's always-on opacity:0 rules when privacy mode is OFF */
+html[data-custom-privacy="off"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  :is(button, a):has([data-slot="project-monogram"], [data-thread-title-chevron]),
+html[data-custom-privacy="off"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-slot="project-monogram"],
+html[data-custom-privacy="off"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-parent-breadcrumb-ellipsis],
+html[data-custom-privacy="off"]
+  [data-thread-item]:not(:hover)
+  :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="off"] [data-custom-privacy-redact="true"] {
+  opacity: 1 !important;
+}
+
+/* Enforce redaction until hover when Privacy Mode is ON */
+html[data-custom-privacy="on"]
+  [data-chat-header]
+  :is(button, a):has([data-slot="project-monogram"], [data-thread-title-chevron]),
+html[data-custom-privacy="on"] [data-chat-header] [data-slot="project-monogram"],
+html[data-custom-privacy="on"] [data-chat-header] [data-parent-breadcrumb-ellipsis],
+html[data-custom-privacy="on"] [data-chat-header] [data-workspace-breadcrumb],
+html[data-custom-privacy="on"] [data-thread-item] :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-sidebar-row] :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-custom-privacy-redact="true"] {
+  transition: opacity 0.15s ease !important;
+}
+
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  :is(button, a):has([data-slot="project-monogram"], [data-thread-title-chevron]),
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-slot="project-monogram"],
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-parent-breadcrumb-ellipsis],
+html[data-custom-privacy="on"] [data-chat-column]:not(:hover) [data-chat-header] h2,
+html[data-custom-privacy="on"]
+  [data-thread-item]:not(:hover)
+  :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"]
+  [data-sidebar-row]:not(:hover)
+  :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-custom-privacy-redact="true"]:not(:hover) {
+  opacity: 0 !important;
+}
+
+/* Account dots and stall badges stay legible even when Privacy Mode hides titles */
+[data-custom-account-dot="true"],
+[data-custom-stall-badge="true"] {
+  opacity: 1 !important;
+}
+
+/* --- Feature #3: Stalled Running Thread Row Tint --- */
+[data-custom-stalled="true"] {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), rgba(245, 158, 11, 0.03)) !important;
+  box-shadow: inset 2px 0 0 rgba(245, 158, 11, 0.85) !important;
+}
+
+/* --- Feature #11: Composer Input Border Account Tint --- */
+/* High specificity to override both Tailwind defaults and t3-lifted.json !important borders */
+[data-custom-account-tint="work"] {
+  --custom-account-border: rgba(249, 115, 22, 0.56);
+  --custom-account-border-focus: rgba(249, 115, 22, 0.88);
+  --custom-account-glow: rgba(249, 115, 22, 0.18);
+}
+
+[data-custom-account-tint="claudia"] {
+  --custom-account-border: rgba(168, 85, 247, 0.56);
+  --custom-account-border-focus: rgba(168, 85, 247, 0.88);
+  --custom-account-glow: rgba(168, 85, 247, 0.18);
+}
+
+[data-custom-account-tint="personal"] {
+  --custom-account-border: rgba(59, 130, 246, 0.56);
+  --custom-account-border-focus: rgba(59, 130, 246, 0.88);
+  --custom-account-glow: rgba(59, 130, 246, 0.18);
+}
+
+[data-custom-account-tint="gemini"] {
+  --custom-account-border: rgba(16, 185, 129, 0.56);
+  --custom-account-border-focus: rgba(16, 185, 129, 0.88);
+  --custom-account-glow: rgba(16, 185, 129, 0.18);
+}
+
+[data-custom-account-tint="opencode"] {
+  --custom-account-border: rgba(236, 72, 153, 0.56);
+  --custom-account-border-focus: rgba(236, 72, 153, 0.88);
+  --custom-account-glow: rgba(236, 72, 153, 0.18);
+}
+
+/* Override host outline border (covers both default themes and t3-lifted) */
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="work"]),
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="work"]) {
+  border: 1px solid rgba(249, 115, 22, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(249, 115, 22, 0.36),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  --chat-composer-contrast-outline: rgba(249, 115, 22, 0.72);
+}
+html.dark
+  [data-slot="composer-host"]:has([data-custom-account-tint="work"]):hover:not(:focus-within),
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="work"]):focus-within,
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="work"]):focus-within {
+  border: 1px solid rgba(249, 115, 22, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(249, 115, 22, 0.85),
+    0 0 20px rgba(249, 115, 22, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+  --chat-composer-contrast-outline: rgba(249, 115, 22, 0.92);
+}
+
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="claudia"]),
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="claudia"]) {
+  border: 1px solid rgba(168, 85, 247, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(168, 85, 247, 0.36),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  --chat-composer-contrast-outline: rgba(168, 85, 247, 0.72);
+}
+html.dark
+  [data-slot="composer-host"]:has([data-custom-account-tint="claudia"]):hover:not(:focus-within),
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="claudia"]):focus-within,
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="claudia"]):focus-within {
+  border: 1px solid rgba(168, 85, 247, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(168, 85, 247, 0.85),
+    0 0 20px rgba(168, 85, 247, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+  --chat-composer-contrast-outline: rgba(168, 85, 247, 0.92);
+}
+
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="personal"]),
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="personal"]) {
+  border: 1px solid rgba(59, 130, 246, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(59, 130, 246, 0.36),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  --chat-composer-contrast-outline: rgba(59, 130, 246, 0.72);
+}
+html.dark
+  [data-slot="composer-host"]:has([data-custom-account-tint="personal"]):hover:not(:focus-within),
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="personal"]):focus-within,
+html:not(.dark)
+  [data-slot="composer-host"]:has([data-custom-account-tint="personal"]):focus-within {
+  border: 1px solid rgba(59, 130, 246, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(59, 130, 246, 0.85),
+    0 0 20px rgba(59, 130, 246, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+  --chat-composer-contrast-outline: rgba(59, 130, 246, 0.92);
+}
+
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="gemini"]),
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="gemini"]) {
+  border: 1px solid rgba(16, 185, 129, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.36),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  --chat-composer-contrast-outline: rgba(16, 185, 129, 0.72);
+}
+html.dark
+  [data-slot="composer-host"]:has([data-custom-account-tint="gemini"]):hover:not(:focus-within),
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="gemini"]):focus-within,
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="gemini"]):focus-within {
+  border: 1px solid rgba(16, 185, 129, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(16, 185, 129, 0.85),
+    0 0 20px rgba(16, 185, 129, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+  --chat-composer-contrast-outline: rgba(16, 185, 129, 0.92);
+}
+
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="opencode"]),
+html:not(.dark) [data-slot="composer-host"]:has([data-custom-account-tint="opencode"]) {
+  border: 1px solid rgba(236, 72, 153, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(236, 72, 153, 0.36),
+    0 14px 36px rgba(0, 0, 0, 0.45) !important;
+  --chat-composer-contrast-outline: rgba(236, 72, 153, 0.72);
+}
+html.dark
+  [data-slot="composer-host"]:has([data-custom-account-tint="opencode"]):hover:not(:focus-within),
+html.dark [data-slot="composer-host"]:has([data-custom-account-tint="opencode"]):focus-within,
+html:not(.dark)
+  [data-slot="composer-host"]:has([data-custom-account-tint="opencode"]):focus-within {
+  border: 1px solid rgba(236, 72, 153, 0.92) !important;
+  box-shadow:
+    0 0 0 1.5px rgba(236, 72, 153, 0.85),
+    0 0 20px rgba(236, 72, 153, 0.22),
+    0 18px 44px rgba(0, 0, 0, 0.5) !important;
+  --chat-composer-contrast-outline: rgba(236, 72, 153, 0.92);
+}

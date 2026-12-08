@@ -3,6 +3,9 @@ import ReactDOM from "react-dom/client";
 
 import "@fontsource-variable/inter";
 import "./index.css";
+// [custom-ui]
+import "./custom/customUi.css";
+import { initPrivacyMode } from "./custom/privacyMode";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
@@ -15,49 +18,61 @@ import { chunkLoadState } from "./lib/chunkReloadGuard";
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 
-const router = startAppServices();
+// [custom-ui]
+const stopPrivacyMode = initPrivacyMode();
+import.meta.hot?.dispose(stopPrivacyMode);
 
-const cloudConfig = resolveCloudPublicConfig();
-const { clerkPublishableKey } = cloudConfig;
+// [custom-ui]
+const isShowcaseMode =
+  typeof window !== "undefined" && window.location.hash.startsWith("#custom-ui-showcase");
 
-const app = <AppRoot router={router} />;
+export const startup: Promise<void> = isShowcaseMode
+  ? import("./custom/CustomShowcase").then((m) => m.mountCustomShowcase())
+  : (() => {
+      const router = startAppServices();
 
-// Split by runtime to keep Clerk out of local startup and clerk-js out of browser builds.
-const managedAuthShellModule = hasCloudPublicConfig(cloudConfig)
-  ? isElectron
-    ? import("./components/clerk/ElectronManagedAuthShell")
-    : import("./components/clerk/BrowserManagedAuthShell")
-  : null;
+      const cloudConfig = resolveCloudPublicConfig();
+      const { clerkPublishableKey } = cloudConfig;
 
-const initialRouteLoad = router.load();
-if (isElectron) {
-  // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
-  const chatRoute = router.routesById["/_chat"];
-  const { matchedRoutes } = router.getMatchedRoutes(router.state.location.pathname);
-  if (matchedRoutes.includes(chatRoute)) {
-    void router.loadRouteChunk(chatRoute)?.catch(() => undefined);
-  }
-}
+      const app = <AppRoot router={router} />;
 
-export const startup = Promise.all([
-  managedAuthShellModule?.then((module) => module.default) ?? null,
-  // Chained so settings have usually hydrated; English resolves without a chunk load.
-  initialRouteLoad.then(whenLocaleReady),
-])
-  .then(([ManagedAuthShell]) => {
-    // Route chunk failures resolve router.load() and surface later through the error boundary.
-    if (chunkLoadState.reloadScheduled) return;
-    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-      <React.StrictMode>
-        {ManagedAuthShell && clerkPublishableKey ? (
-          <ManagedAuthShell publishableKey={clerkPublishableKey}>{app}</ManagedAuthShell>
-        ) : (
-          app
-        )}
-      </React.StrictMode>,
-    );
-  })
-  .catch((error: unknown) => {
-    if (chunkLoadState.reloadScheduled) return;
-    throw error;
-  });
+      // Split by runtime to keep Clerk out of local startup and clerk-js out of browser builds.
+      const managedAuthShellModule = hasCloudPublicConfig(cloudConfig)
+        ? isElectron
+          ? import("./components/clerk/ElectronManagedAuthShell")
+          : import("./components/clerk/BrowserManagedAuthShell")
+        : null;
+
+      const initialRouteLoad = router.load();
+      if (isElectron) {
+        // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
+        const chatRoute = router.routesById["/_chat"];
+        const { matchedRoutes } = router.getMatchedRoutes(router.state.location.pathname);
+        if (matchedRoutes.includes(chatRoute)) {
+          void router.loadRouteChunk(chatRoute)?.catch(() => undefined);
+        }
+      }
+
+      return Promise.all([
+        managedAuthShellModule?.then((module) => module.default) ?? null,
+        // Chained so settings have usually hydrated; English resolves without a chunk load.
+        initialRouteLoad.then(whenLocaleReady),
+      ])
+        .then(([ManagedAuthShell]) => {
+          // Route chunk failures resolve router.load() and surface later through the error boundary.
+          if (chunkLoadState.reloadScheduled) return;
+          ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+            <React.StrictMode>
+              {ManagedAuthShell && clerkPublishableKey ? (
+                <ManagedAuthShell publishableKey={clerkPublishableKey}>{app}</ManagedAuthShell>
+              ) : (
+                app
+              )}
+            </React.StrictMode>,
+          );
+        })
+        .catch((error: unknown) => {
+          if (chunkLoadState.reloadScheduled) return;
+          throw error;
+        });
+    })();

@@ -235,6 +235,9 @@ import {
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
 import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
+// [custom-ui]
+import { resolveAccountMeta } from "~/custom/accountPalette";
+import { LinkTriageChips } from "~/custom/LinkTriageChips";
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
@@ -375,6 +378,8 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
+  // [custom-ui]
+  replacePrompt?: (text: string) => void;
   addDroppedFiles: (files: File[]) => void;
   /**
    * Stages files only when this composer belongs to `threadRef`: null for another thread, else
@@ -1179,6 +1184,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
+  // [custom-ui]
+  const customAccountMeta = resolveAccountMeta(
+    selectedInstanceId ?? activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
+  );
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
   const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
   const providerSetupInstanceId = noProviderAvailable
@@ -4179,6 +4188,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger.click();
       },
       compactContext: compactThreadContextStable,
+      // [custom-ui]
+      replacePrompt: (text: string) => {
+        applyPromptReplacementStable(0, promptRef.current.length, text, {
+          expandedCursorAfterReplace: text.length,
+          focusEditorAfterReplace: true,
+        });
+      },
       isModelPickerOpen: () => isComposerModelPickerOpen,
       isVoiceInputActive: () => voiceInputActive,
       isCaretAtStart: () => {
@@ -4552,6 +4568,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <div className="relative">
         <div
           data-chat-composer-main-surface="true"
+          // [custom-ui]
+          data-custom-account-tint={customAccountMeta?.key}
           className={composerMainSurfaceClassName(composerProviderState.composerFrameClassName)}
           ref={composerMainSurfaceRef}
           data-inline-resting-controls="true"
@@ -4725,6 +4743,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {composerAttachmentMediaRow}
 
               {composerAttachmentFileList}
+
+              {/* // [custom-ui] */}
+              {!isComposerCollapsedMobile ? (
+                <LinkTriageChips
+                  prompt={prompt}
+                  onApplyPrompt={(nextText) =>
+                    applyPromptReplacementStable(0, promptRef.current.length, nextText)
+                  }
+                />
+              ) : null}
 
               <div
                 className={cn(

@@ -377,6 +377,9 @@ import {
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
+// [custom-ui]
+import { FanOutBoardPanel } from "../custom/FanOutBoard";
+import { extractApprovalUrlsFromText, SurfInlineDock } from "../custom/SurfInlineDock";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -1909,6 +1912,11 @@ export default function ChatView(props: ChatViewProps) {
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
+  // [custom-ui]
+  const detectedSurfApprovalUrls = extractApprovalUrlsFromText([
+    ...timelineMessages.map((msg) => msg.text),
+    ...(serverProjection?.messages ?? []).map((msg) => msg.text),
+  ]);
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
@@ -4015,6 +4023,21 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {/* // [custom-ui] */}
+        <FanOutBoardPanel
+          environmentId={activeThread.environmentId}
+          threadId={activeThread.id}
+          onOpenThread={onOpenRelatedThreadStable}
+          onCollectResults={(promptText) => {
+            if (composerRef.current?.replacePrompt) {
+              composerRef.current.replacePrompt(promptText);
+            } else {
+              setComposerDraftPrompt(composerDraftTarget, promptText);
+              window.requestAnimationFrame(() => composerRef.current?.focusAtEnd());
+            }
+          }}
+        />
+
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4241,6 +4264,8 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {/* // [custom-ui] */}
+                    <SurfInlineDock detectedApprovalUrls={detectedSurfApprovalUrls} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
