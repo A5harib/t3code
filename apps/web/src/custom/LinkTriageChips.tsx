@@ -75,19 +75,16 @@ export function LinkTriageChips({
   return (
     <div
       data-custom-link-triage="true"
-      className="mb-2 flex flex-wrap items-center gap-1.5 border-b border-white/6 pb-2"
+      className="mb-2.5 flex flex-wrap items-center gap-1.5 border-b border-white/[0.07] pb-2"
     >
-      <span className="inline-flex items-center gap-1 pr-1 text-[10.5px] font-medium text-blue-300/90">
-        <Link2Icon className="size-3" />
-        Triage:
-      </span>
+      <Link2Icon aria-hidden className="mr-0.5 size-3 text-neutral-500" />
       {TRIAGE_CHIPS.map((chip) => (
         <button
           key={chip.kind}
           type="button"
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => onApplyPrompt(buildTriagePrompt(chip.kind, prompt, urls))}
-          className="cursor-pointer rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-foreground/90 transition-colors hover:border-blue-400/45 hover:bg-blue-500/15 hover:text-blue-200"
+          className="cursor-pointer rounded-[7px] border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
         >
           {chip.label}
         </button>

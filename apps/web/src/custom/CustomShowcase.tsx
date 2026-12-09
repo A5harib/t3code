@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { TimelineJumpRailItem } from "~/components/chat/timelineMinimapItems";
+import { applyThemeCss } from "~/themeCss";
 import { ACCOUNT_PALETTE, type AccountKey } from "./accountPalette";
 import { useSurfState, type SurfStateResponse } from "./bridgeClient";
 import { FanOutBoardPanel, FanOutHeaderPill, setFanOutBoardOpen } from "./FanOutBoard";
@@ -13,6 +14,7 @@ import { ProjectHeaderTicker } from "./ProjectHeaderTicker";
 import { AccountDot, StallBadge } from "./SidebarThreadEnhancements";
 import { SurfFooterPill } from "./SurfFooterPill";
 import { SurfInlineDock } from "./SurfInlineDock";
+import { T3_LIFTED_THEME, T3_LIFTED_WALLPAPER_URL } from "./t3LiftedTheme";
 import { TimelineJumpRail } from "./TimelineJumpRail";
 import { TodayPanel, pktTodayDateString, type TodayThreadLike } from "./TodayPanel";
 
@@ -38,7 +40,7 @@ function makeMockThread(
     modelSelection: { provider: "claudeAgent", instanceId, model },
     runtimeMode: "full-access",
     interactionMode: "default",
-    branch: id.includes("worktree") ? `feat/${id}` : "main",
+    branch: "main",
     worktreePath: null,
     pullRequests: [],
     linkedPullRequest: null,
@@ -101,7 +103,6 @@ function makeMockThread(
     pinnedAt: null,
     pinOrderKey: null,
     activeOrderKey: null,
-    pullRequestDismissedAt: undefined,
     opens: null,
     titleRegeneration: null,
     deletedAt: null,
@@ -115,7 +116,7 @@ const SHOWCASE_THREADS: ReadonlyArray<{
   readonly project: string;
   readonly instanceId: string;
   readonly statusLabel?: string;
-  readonly statusColor?: string;
+  readonly statusClass?: string;
   readonly stallMinutes?: number;
   readonly time: string;
 }> = [
@@ -125,7 +126,7 @@ const SHOWCASE_THREADS: ReadonlyArray<{
     project: "ashariblinkedin",
     instanceId: "claudeAgent",
     statusLabel: "Working",
-    statusColor: "text-sky-300",
+    statusClass: "text-neutral-300",
     stallMinutes: 14,
     time: "14m",
   },
@@ -135,7 +136,7 @@ const SHOWCASE_THREADS: ReadonlyArray<{
     project: "five-times",
     instanceId: "claudeAgent_personal",
     statusLabel: "Working",
-    statusColor: "text-sky-300",
+    statusClass: "text-neutral-300",
     time: "2m",
   },
   {
@@ -144,7 +145,7 @@ const SHOWCASE_THREADS: ReadonlyArray<{
     project: "outreach",
     instanceId: "claudeAgent_claudia",
     statusLabel: "Done",
-    statusColor: "text-emerald-300",
+    statusClass: "text-emerald-400/90",
     time: "28m",
   },
   {
@@ -160,7 +161,7 @@ const SHOWCASE_THREADS: ReadonlyArray<{
     project: "ops",
     instanceId: "opencode",
     statusLabel: "Done",
-    statusColor: "text-emerald-300",
+    statusClass: "text-emerald-400/90",
     time: "3h",
   },
 ];
@@ -287,29 +288,25 @@ function SidebarRowSample({
         data-sidebar-row={row.id}
         data-custom-stalled={row.stallMinutes ? "true" : undefined}
         aria-current={active ? "page" : undefined}
-        className={
-          active
-            ? "flex items-center gap-2 rounded-[9px] bg-white/[0.09] px-2.5 py-1.5 text-xs shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-            : "flex items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-xs hover:bg-white/[0.05]"
-        }
+        className="flex items-center gap-2 px-2.5 py-1.5 text-xs text-neutral-200"
       >
         <span
           data-slot="project-monogram"
-          className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-white/10 text-[9px] font-semibold text-foreground/80"
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-white/[0.08] text-[9px] font-medium text-neutral-300"
         >
           {row.project[0]?.toUpperCase()}
         </span>
         <AccountDot providerInstanceId={row.instanceId} />
-        <span className="truncate flex-1 font-medium text-foreground/95">{row.title}</span>
+        <span className="flex-1 truncate font-medium text-neutral-100">{row.title}</span>
         {row.stallMinutes ? <StallBadge minutes={row.stallMinutes} /> : null}
         {row.statusLabel ? (
           <span
-            className={`shrink-0 text-[11px] font-medium ${row.statusColor || "text-muted-foreground"}`}
+            className={`shrink-0 text-[11px] font-medium ${row.statusClass || "text-neutral-400"}`}
           >
             {row.statusLabel}
           </span>
         ) : (
-          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+          <span className="shrink-0 font-mono text-[10.5px] text-neutral-500 tabular-nums">
             {row.time}
           </span>
         )}
@@ -322,7 +319,7 @@ function ShowcaseApp() {
   const [view, setView] = useState(() => getQueryParam("view") || "1");
   const mockOrigin = window.location.origin;
   const [composerText, setComposerText] = useState(
-    "https://x.com/jullerino/status/1899999999999999 check if useful",
+    "https://x.com/jullerino/status/2130342612473409737 check if useful",
   );
   const [tintAccount, setTintAccount] = useState<AccountKey>("work");
   const liveSurf = useSurfState(true);
@@ -335,7 +332,11 @@ function ShowcaseApp() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.add("dark");
+    const root = document.documentElement;
+    root.classList.add("dark");
+    root.dataset.themeId = T3_LIFTED_THEME.id;
+    root.style.setProperty("--theme-background-image", `url("${T3_LIFTED_WALLPAPER_URL}")`);
+    applyThemeCss(T3_LIFTED_THEME.css);
     setPrivacyMode(view === "5" ? "on" : "off");
     setFanOutBoardOpen(`${ENV_ID}:${PARENT_ID}`, true);
   }, [view]);
@@ -374,7 +375,7 @@ function ShowcaseApp() {
 
   const mergedSurfWithCooldown: SurfStateResponse = {
     ...baseSurf,
-    daemonRunning: baseSurf.daemonRunning || true,
+    daemonRunning: true,
     totalTabs: baseSurf.totalTabs || 3,
     cooldowns:
       baseSurf.cooldowns.length > 0
@@ -466,22 +467,13 @@ function ShowcaseApp() {
   ]);
 
   return (
-    <div
-      className="flex h-screen w-screen overflow-hidden bg-[#05060a] text-[#f5f5f5]"
-      style={{
-        backgroundImage:
-          "radial-gradient(60% 50% at 15% 0%, rgba(52,107,241,0.16), transparent 70%), radial-gradient(50% 45% at 88% 10%, rgba(168,85,247,0.12), transparent 70%)",
-      }}
-    >
-      {/* Left Sidebar (Live bridge data for Limits, Surf, Today + Stall/Account rows) */}
-      <aside
-        data-slot="sidebar-inner"
-        className="flex h-full w-[310px] shrink-0 flex-col border-r border-white/10 bg-[#07080c]/90 p-2"
-      >
-        <div className="mb-2 flex items-center justify-between px-2 py-1 text-xs font-semibold text-foreground/90">
-          <span>T3 Code Nightly</span>
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-muted-foreground">
-            Privacy: {privacy.toUpperCase()}
+    <div className="flex h-screen w-screen overflow-hidden bg-black text-[#F5F5F5]">
+      {/* Left Sidebar styled by real T3 lifted CSS */}
+      <aside data-slot="sidebar-inner" className="flex h-full w-[308px] shrink-0 flex-col p-2">
+        <div className="mb-2 flex items-center justify-between px-2 py-1 text-xs font-medium text-neutral-300">
+          <span>T3 Code</span>
+          <span className="font-mono text-[10px] text-neutral-500">
+            {privacy === "on" ? "privacy on" : "t3-lifted"}
           </span>
         </div>
 
@@ -491,7 +483,7 @@ function ShowcaseApp() {
           onOpenThread={() => undefined}
         />
 
-        <div className="px-2 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground">
+        <div className="px-2 pb-1 text-[10px] font-medium tracking-wider text-neutral-500 uppercase">
           Threads
         </div>
         <div className="flex-1 overflow-y-auto">
@@ -500,54 +492,48 @@ function ShowcaseApp() {
           ))}
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 pt-2">
+        <div className="mt-auto flex flex-col gap-1.5 pt-2">
           <SurfFooterPill previewState={mergedSurfWithCooldown} initialOpen={view === "1"} />
           <LimitsStrip />
         </div>
       </aside>
 
-      {/* Main Conversation Column */}
+      {/* Main Conversation Column styled by real T3 lifted fluted glass wallpaper */}
       <main
         data-chat-column="true"
         data-workspace-area="conversation"
         className="relative flex min-w-0 flex-1 flex-col"
       >
-        {/* Chat Header */}
         <header
           data-chat-header="true"
-          className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0a0a0e]/70 px-5 backdrop-blur-xl"
+          className="flex h-[52px] shrink-0 items-center justify-between gap-3 px-5"
         >
           <div className="flex min-w-0 items-center gap-2">
             <span
               data-slot="project-monogram"
-              className="inline-flex size-5 items-center justify-center rounded bg-blue-500/20 text-[11px] font-semibold text-blue-300"
+              className="inline-flex size-5 items-center justify-center rounded-[6px] bg-white/[0.09] text-[10.5px] font-medium text-neutral-200"
             >
-              A
+              {view === "4" ? "A" : "T"}
             </span>
-            <span
-              data-custom-privacy-redact="true"
-              className="truncate text-xs text-muted-foreground"
-            >
+            <span data-custom-privacy-redact="true" className="truncate text-xs text-neutral-400">
               {view === "4" ? "ashariblinkedin" : "t3code-custom"}
             </span>
-            <span data-custom-privacy-redact="true" className="text-white/25">
+            <span data-custom-privacy-redact="true" className="text-white/20">
               /
             </span>
-            <h2 className="truncate text-sm font-medium text-foreground">
+            <h2 className="truncate text-[13.5px] font-medium text-neutral-100">
               {view === "4"
-                ? "Daily LinkedIn & Moxel Automation Coordinator"
+                ? "Daily LinkedIn & Moxel Coordinator"
                 : view === "3"
-                  ? "Job App + Surf Inline Approval Flow"
+                  ? "Job App + Surf Inline Approval"
                   : view === "2"
-                    ? "Deep Implementation Thread (248 turns)"
-                    : "Custom UI Bridge & Privacy Inspection"}
+                    ? "Long Thread Navigation (248 turns)"
+                    : "Custom UI & T3 lifted theme"}
             </h2>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <ProjectHeaderTicker
-              projectName={view === "4" ? "ashariblinkedin" : "ashariblinkedin"}
-            />
+            <ProjectHeaderTicker projectName="ashariblinkedin" />
             <FanOutHeaderPill
               environmentId={ENV_ID}
               threadId={PARENT_ID}
@@ -556,11 +542,10 @@ function ShowcaseApp() {
           </div>
         </header>
 
-        {/* View 4 includes both Project Tickers and Expanded Fan-out Board */}
         {view === "4" ? (
-          <div className="space-y-2 border-b border-white/8 bg-white/[0.015] py-2">
+          <div className="space-y-2 border-b border-white/[0.07] bg-black/25 py-2.5 backdrop-blur-md">
             <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-center justify-between px-5 text-xs">
-              <span className="text-muted-foreground">five-times / moxel active header state:</span>
+              <span className="text-neutral-400">five-times / moxel header ticker</span>
               <ProjectHeaderTicker projectName="five-times" />
             </div>
             <FanOutBoardPanel
@@ -574,47 +559,52 @@ function ShowcaseApp() {
           </div>
         ) : null}
 
-        {/* Messages Area */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          <div className="mx-auto flex max-w-(--chat-content-max-width) flex-col gap-3">
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="mx-auto flex max-w-(--chat-content-max-width) flex-col gap-4">
             {view !== "3" ? (
-              <div className="ml-auto max-w-[80%] rounded-2xl border border-white/12 bg-white/[0.06] px-4 py-2.5 text-sm text-foreground">
-                Check if `custom-ui-bridge.mjs` is serving live Limits, Surf state, LinkedIn quota,
-                Moxel skip rate, and `Alt+Shift+P` privacy toggle.
+              <div
+                data-user-message-bubble="true"
+                className="ml-auto max-w-[78%] px-4 py-2.5 text-[13.5px] leading-relaxed text-[#F5F5F5]"
+              >
+                Check live bridge status for Claude limits, Surf state, LinkedIn quota, Moxel skip
+                rate, and privacy mode.
               </div>
             ) : null}
-            <div className="max-w-[85%] space-y-2 text-sm text-foreground/90">
+            <div className="max-w-[84%] space-y-2.5 text-[13.5px] leading-relaxed text-neutral-200">
               <p>
-                Bridge listening on <code className="text-blue-300">127.0.0.1:47391</code>. All 5
-                account border tints, triage chips, inline Surf handoff/gates, and jump rail markers
-                are active.
+                Bridge active on{" "}
+                <code className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-xs text-neutral-100">
+                  127.0.0.1:47391
+                </code>
+                . Bundled <code className="font-mono text-xs text-neutral-100">t3-lifted</code>{" "}
+                theme and fluted wallpaper are loaded natively with account tints matched to{" "}
+                <code className="font-mono text-xs text-neutral-100">settings.json</code>.
               </p>
               {view === "2" ? (
                 <div className="grid grid-cols-5 gap-2 pt-2">
                   {(Object.keys(ACCOUNT_PALETTE) as AccountKey[]).map((key) => {
                     const m = ACCOUNT_PALETTE[key];
+                    const selected = tintAccount === key;
                     return (
                       <button
                         key={key}
                         type="button"
                         onClick={() => setTintAccount(key)}
-                        className="cursor-pointer rounded-xl border bg-[#0e1017]/80 px-2.5 py-2 text-left text-xs transition-all"
+                        className="t3c-glass cursor-pointer rounded-[10px] px-2.5 py-2 text-left text-xs transition-all"
                         style={{
-                          borderColor: tintAccount === key ? m.color : m.tintBorder,
-                          boxShadow:
-                            tintAccount === key
-                              ? `0 0 0 2px ${m.tintGlow}`
-                              : `0 0 0 1px ${m.tintGlow}`,
+                          borderColor: selected ? m.color : m.tintBorder,
                         }}
                       >
-                        <div className="flex items-center gap-1.5 font-medium text-foreground">
+                        <div className="flex items-center gap-1.5 font-medium text-neutral-100">
                           <span
-                            className="size-2 rounded-full"
+                            className="size-[6px] rounded-full"
                             style={{ backgroundColor: m.color }}
                           />
                           {m.label}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-muted-foreground">Border tint</div>
+                        <div className="mt-0.5 font-mono text-[10px] text-neutral-500">
+                          {m.color}
+                        </div>
                       </button>
                     );
                   })}
@@ -631,18 +621,17 @@ function ShowcaseApp() {
           />
         </div>
 
-        {/* Bottom Dock + Account-Tinted Composer */}
         <div className="mx-auto w-full max-w-(--chat-content-max-width) px-5 pb-5">
           {view === "3" ? (
             <SurfInlineDock previewState={dockPreviewSurf} detectedApprovalUrls={approvalUrls} />
           ) : null}
 
-          <div data-slot="composer-shell" className="relative w-full rounded-2xl">
-            <div data-slot="composer-host" className="relative rounded-2xl">
+          <div data-slot="composer-shell" className="relative w-full">
+            <div data-slot="composer-host" className="relative">
               <div
                 data-chat-composer-main-surface="true"
                 data-custom-account-tint={tintAccount}
-                className="rounded-2xl bg-[#10121b]/85 p-3.5"
+                className="rounded-[18px] p-3.5"
               >
                 <LinkTriageChips
                   prompt={composerText}
@@ -653,16 +642,17 @@ function ShowcaseApp() {
                   onChange={(e) => setComposerText(e.target.value)}
                   rows={2}
                   aria-label="Composer showcase preview"
-                  className="w-full resize-none bg-transparent text-sm text-foreground outline-none"
+                  className="w-full resize-none bg-transparent text-[13.5px] text-[#F5F5F5] outline-none"
                 />
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>
-                    Active account tint:{" "}
-                    <strong className="text-foreground">
-                      {ACCOUNT_PALETTE[tintAccount].label}
-                    </strong>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-neutral-500">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="size-[6px] rounded-full"
+                      style={{ backgroundColor: ACCOUNT_PALETTE[tintAccount].color }}
+                    />
+                    <span className="text-neutral-300">{ACCOUNT_PALETTE[tintAccount].label}</span>
                   </span>
-                  <span>Today PKT {pktTodayDateString()}</span>
+                  <span className="font-mono text-[10.5px]">PKT {pktTodayDateString()}</span>
                 </div>
               </div>
             </div>

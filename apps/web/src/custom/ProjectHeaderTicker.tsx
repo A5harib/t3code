@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import {
   refreshMoxelStats,
@@ -52,22 +52,52 @@ export function ProjectHeaderTicker({
         data-custom-project-ticker="linkedin"
         data-custom-privacy-redact="true"
         title={hoverTitle || "LinkedIn 24h quotas & next PKT slot"}
-        className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-foreground/90 tabular-nums md:inline-flex"
+        className="t3c-header-pill hidden shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1 text-[11px] text-neutral-400 tabular-nums md:inline-flex"
       >
-        <span className={data.posts >= data.maxPosts ? "text-amber-300" : undefined}>
-          Posts {data.posts}/{data.maxPosts}
+        <span>
+          Posts{" "}
+          <span
+            className={
+              data.posts >= data.maxPosts
+                ? "font-mono text-amber-300"
+                : "font-mono text-neutral-100"
+            }
+          >
+            {data.posts}/{data.maxPosts}
+          </span>
         </span>
-        <span className="text-white/25">·</span>
-        <span className={data.connects >= data.maxConnects ? "text-amber-300" : undefined}>
-          Connects {data.connects}/{data.maxConnects}
+        <span className="text-white/15">·</span>
+        <span>
+          Connects{" "}
+          <span
+            className={
+              data.connects >= data.maxConnects
+                ? "font-mono text-amber-300"
+                : "font-mono text-neutral-100"
+            }
+          >
+            {data.connects}/{data.maxConnects}
+          </span>
         </span>
-        <span className="text-white/25">·</span>
-        <span className={data.comments >= data.maxComments ? "text-amber-300" : undefined}>
-          Comments {data.comments}/{data.maxComments}
+        <span className="text-white/15">·</span>
+        <span>
+          Comments{" "}
+          <span
+            className={
+              data.comments >= data.maxComments
+                ? "font-mono text-amber-300"
+                : "font-mono text-neutral-100"
+            }
+          >
+            {data.comments}/{data.maxComments}
+          </span>
         </span>
-        <span className="text-white/25">·</span>
-        <span className="text-blue-300">
-          Next: {data.slotLabel} ({data.nextAud})
+        <span className="text-white/15">·</span>
+        <span>
+          Next{" "}
+          <span className="font-mono text-neutral-100">
+            {data.slotLabel} ({data.nextAud})
+          </span>
         </span>
       </div>
     );
@@ -102,34 +132,40 @@ export function ProjectHeaderTicker({
         data-custom-project-ticker="moxel"
         data-custom-privacy-redact="true"
         title={tooltip}
-        className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] tabular-nums md:inline-flex"
+        className="t3c-header-pill hidden shrink-0 items-center gap-2 rounded-[8px] px-2.5 py-1 text-[11px] text-neutral-400 tabular-nums md:inline-flex"
       >
-        <span
-          className={
-            data.skipRate === null
-              ? "text-muted-foreground"
-              : highSkip
-                ? "font-medium text-red-400"
-                : "font-medium text-emerald-400"
-          }
-        >
-          Skip {data.skipRate === null ? "--" : `${data.skipRate}%`}
+        <span>
+          Skip{" "}
+          <span
+            className={
+              data.skipRate === null
+                ? "font-mono text-neutral-400"
+                : highSkip
+                  ? "font-mono font-medium text-red-400"
+                  : "font-mono font-medium text-emerald-400"
+            }
+          >
+            {data.skipRate === null ? "--" : `${data.skipRate}%`}
+          </span>
         </span>
-        <span className="text-white/25">·</span>
-        <span className="text-foreground/85">
+        <span className="text-white/15">·</span>
+        <span className="font-mono text-neutral-200">
           {data.latestClicks === null ? "-- clicks" : `${data.latestClicks} clicks`}
         </span>
         {data.igCommentLocked ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium leading-none text-red-300">
-            <AlertTriangleIcon className="size-2.5" />
-            IG comment lock
-          </span>
+          <>
+            <span className="text-white/15">·</span>
+            <span className="inline-flex items-center gap-1.5 font-medium text-red-400">
+              <span className="size-[5px] rounded-full bg-red-500" />
+              IG comment lock
+            </span>
+          </>
         ) : null}
         <button
           type="button"
           onClick={() => void handleRefresh()}
           title="Refresh IG reel stats"
-          className="cursor-pointer rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+          className="ml-0.5 cursor-pointer rounded p-0.5 text-neutral-500 transition-colors hover:bg-white/[0.08] hover:text-neutral-200"
         >
           <RefreshCwIcon className={refreshingMoxel ? "size-3 animate-spin" : "size-3"} />
         </button>

@@ -65,7 +65,7 @@ export function AccountDot({
       data-custom-account={meta.key}
       title={`${meta.label} (${providerInstanceId})`}
       aria-label={meta.label}
-      className="inline-block size-[7px] shrink-0 rounded-full ring-1 ring-black/40"
+      className="inline-block size-[6px] shrink-0 rounded-full ring-1 ring-black/50"
       style={{ backgroundColor: meta.color }}
     />
   );
@@ -76,7 +76,7 @@ export function StallBadge({ minutes }: { readonly minutes: number }) {
     <span
       data-custom-stall-badge="true"
       title={`Running thread has been quiet for ${minutes}m`}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-300 tabular-nums"
+      className="inline-flex shrink-0 items-center font-mono text-[10px] leading-none text-amber-400/90 tabular-nums"
     >
       quiet {minutes}m
     </span>

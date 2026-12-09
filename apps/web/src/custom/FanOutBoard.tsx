@@ -1,4 +1,4 @@
-import { GitBranchIcon, LayersIcon, SparklesIcon, XIcon } from "lucide-react";
+import { ArrowDownToLineIcon, LayersIcon, XIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -125,15 +125,16 @@ export function FanOutHeaderPill({
       title="Toggle fan-out lanes grid"
       className={
         isOpen
-          ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-blue-400/45 bg-blue-500/20 px-2.5 py-1 text-[11px] font-medium text-blue-200 tabular-nums transition-colors"
-          : "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-foreground/85 tabular-nums transition-colors hover:border-white/20 hover:bg-white/[0.08]"
+          ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-white/24 bg-white/[0.11] px-2.5 py-1 text-[11px] font-medium text-white tabular-nums transition-colors"
+          : "t3c-header-pill inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-medium text-neutral-300 tabular-nums transition-colors hover:border-white/18 hover:text-white"
       }
     >
-      <LayersIcon className="size-3 text-blue-300" />
+      <LayersIcon className="size-3 text-neutral-400" />
       <span>{children.length} lanes</span>
       {activeCount > 0 ? (
-        <span className="rounded-full bg-blue-400/20 px-1.5 py-0.2 text-[10px] text-blue-200">
-          {activeCount} live
+        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-neutral-300">
+          <span className="size-[5px] rounded-full bg-[#346BF1]" />
+          {activeCount}
         </span>
       ) : null}
     </button>
@@ -165,28 +166,28 @@ export function FanOutBoardPanel({
   return (
     <section
       data-custom-fanout-board="true"
-      className="mx-auto w-full max-w-(--chat-content-max-width) px-3 pb-2 pt-2 sm:px-5"
+      className="mx-auto w-full max-w-(--chat-content-max-width) px-3 pt-2.5 pb-2 sm:px-5"
     >
-      <div className="rounded-2xl border border-white/10 bg-[#0d0f16]/90 p-3 shadow-xl backdrop-blur-xl">
+      <div className="t3c-glass rounded-[14px] p-3">
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <GitBranchIcon className="size-3.5 text-blue-400" />
-            <span>Fan-out lanes ({children.length})</span>
+          <div className="flex items-center gap-2 text-xs font-medium text-neutral-200">
+            <span>Child lanes</span>
+            <span className="font-mono text-[11px] text-neutral-500">{children.length}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => onCollectResults(buildCollectResultsPrompt(children))}
               data-custom-fanout-collect="true"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-blue-400/40 bg-blue-500/20 px-2.5 py-1 text-[11px] font-medium text-blue-100 transition-colors hover:bg-blue-500/30"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-white/16 bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-neutral-100 transition-colors hover:border-white/25 hover:bg-white/[0.14]"
             >
-              <SparklesIcon className="size-3" />
+              <ArrowDownToLineIcon className="size-3 text-neutral-300" />
               Collect results
             </button>
             <button
               type="button"
               onClick={() => setFanOutBoardOpen(threadKey, false)}
-              className="cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+              className="cursor-pointer rounded-md p-1 text-neutral-500 transition-colors hover:bg-white/[0.08] hover:text-neutral-200"
               aria-label="Close fan-out lanes"
             >
               <XIcon className="size-3.5" />
@@ -206,33 +207,35 @@ export function FanOutBoardPanel({
                 type="button"
                 onClick={() => onOpenThread(child.id)}
                 data-custom-privacy-redact="true"
-                className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-white/8 bg-white/[0.03] p-2.5 text-left transition-colors hover:border-white/20 hover:bg-white/[0.07]"
+                className="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-2.5 text-left transition-colors hover:border-white/18 hover:bg-white/[0.06]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <AccountDot providerInstanceId={instanceId} />
-                    <span className="truncate text-xs font-medium text-foreground">
+                    <span className="truncate text-xs font-medium text-neutral-100">
                       {child.title}
                     </span>
                   </div>
                   <span
                     className={
                       st.tone === "working"
-                        ? "shrink-0 rounded-full bg-blue-500/20 px-1.5 py-0.5 text-[10px] font-medium text-blue-300"
+                        ? "shrink-0 font-mono text-[10px] text-sky-400"
                         : st.tone === "done"
-                          ? "shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300"
+                          ? "shrink-0 font-mono text-[10px] text-emerald-400"
                           : st.tone === "warn"
-                            ? "shrink-0 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
-                            : "shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                            ? "shrink-0 font-mono text-[10px] text-amber-400"
+                            : "shrink-0 font-mono text-[10px] text-neutral-500"
                     }
                   >
                     {st.label}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 text-[10.5px] text-neutral-500">
                   <span className="truncate">{modelName}</span>
                   {child.branch ? (
-                    <span className="truncate opacity-75">{child.branch}</span>
+                    <span className="truncate font-mono text-[10px] opacity-80">
+                      {child.branch}
+                    </span>
                   ) : null}
                 </div>
               </button>

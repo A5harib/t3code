@@ -9,46 +9,47 @@ export interface AccountMeta {
   readonly tintGlow: string;
 }
 
+// Account accents synced with ~/.t3/userdata/settings.json
 export const ACCOUNT_PALETTE: Record<AccountKey, AccountMeta> = {
   work: {
     key: "work",
     label: "Work",
     shortLabel: "W",
-    color: "#f97316",
-    tintBorder: "rgba(249, 115, 22, 0.56)",
-    tintGlow: "rgba(249, 115, 22, 0.22)",
-  },
-  claudia: {
-    key: "claudia",
-    label: "Claudia",
-    shortLabel: "C",
-    color: "#a855f7",
-    tintBorder: "rgba(168, 85, 247, 0.56)",
-    tintGlow: "rgba(168, 85, 247, 0.22)",
+    color: "#ff6f00",
+    tintBorder: "rgba(255, 111, 0, 0.44)",
+    tintGlow: "rgba(255, 111, 0, 0.16)",
   },
   personal: {
     key: "personal",
     label: "Personal",
     shortLabel: "P",
-    color: "#3b82f6",
-    tintBorder: "rgba(59, 130, 246, 0.56)",
-    tintGlow: "rgba(59, 130, 246, 0.22)",
+    color: "#dc2626",
+    tintBorder: "rgba(220, 38, 38, 0.46)",
+    tintGlow: "rgba(220, 38, 38, 0.16)",
+  },
+  claudia: {
+    key: "claudia",
+    label: "Claudia",
+    shortLabel: "C",
+    color: "#009c3d",
+    tintBorder: "rgba(0, 156, 61, 0.46)",
+    tintGlow: "rgba(0, 156, 61, 0.16)",
   },
   gemini: {
     key: "gemini",
     label: "Gemini",
     shortLabel: "G",
-    color: "#10b981",
-    tintBorder: "rgba(16, 185, 129, 0.56)",
-    tintGlow: "rgba(16, 185, 129, 0.22)",
+    color: "#38bdf8",
+    tintBorder: "rgba(56, 189, 248, 0.44)",
+    tintGlow: "rgba(56, 189, 248, 0.16)",
   },
   opencode: {
     key: "opencode",
     label: "OpenCode",
     shortLabel: "O",
-    color: "#ec4899",
-    tintBorder: "rgba(236, 72, 153, 0.56)",
-    tintGlow: "rgba(236, 72, 153, 0.22)",
+    color: "#a1a1aa",
+    tintBorder: "rgba(161, 161, 170, 0.42)",
+    tintGlow: "rgba(161, 161, 170, 0.14)",
   },
 };
 

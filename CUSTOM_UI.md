@@ -1,8 +1,8 @@
 # Custom UI for T3 Code Nightly
 
-Minimal, non-intrusive customization layer built on `v0.1.16-nightly.20261208.5927` paired with a zero-dependency local sidecar bridge (`scripts/custom-ui-bridge.mjs` on `127.0.0.1:47391`).
+Minimal, non-intrusive customization layer built on `v0.1.16-nightly.20261208.5927` with your `t3-lifted` theme and fluted-glass wallpaper bundled natively, paired with a zero-dependency local sidecar bridge (`scripts/custom-ui-bridge.mjs` on `127.0.0.1:47391`).
 
-All 14 enhancements live inside `apps/web/src/custom/` with minimal upstream integration hooks marked `// [custom-ui]`.
+All 14 enhancements plus the bundled `t3-lifted` theme live inside `apps/web/src/custom/` with minimal upstream integration hooks marked `// [custom-ui]`. Account colors match your `settings.json` (`Work #ff6f00`, `Personal #dc2626`, `Claudia #009c3d`).
 
 ## Activation in T3 Code Nightly
 

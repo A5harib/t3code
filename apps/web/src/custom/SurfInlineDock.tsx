@@ -1,11 +1,9 @@
 import {
+  ArrowUpRightIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ExternalLinkIcon,
   KeyRoundIcon,
-  MonitorIcon,
-  ShieldAlertIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -46,31 +44,28 @@ function SurfViewerCard({ viewer }: { readonly viewer: SurfViewerInfo }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div
-      data-custom-surf-liveview="true"
-      className="overflow-hidden rounded-2xl border border-cyan-400/25 bg-[#0b0d14]/90 shadow-xl backdrop-blur-xl"
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-white/8 px-3 py-2 text-xs">
+    <div data-custom-surf-liveview="true" className="t3c-glass overflow-hidden rounded-[14px]">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3.5 py-2 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="size-2 shrink-0 animate-pulse rounded-full bg-cyan-400" />
-          <MonitorIcon className="size-3.5 shrink-0 text-cyan-300" />
-          <span className="font-medium text-foreground">Surf handoff · {viewer.profile}</span>
-          {viewer.msg ? <span className="truncate text-muted-foreground">{viewer.msg}</span> : null}
+          <span className="size-[6px] shrink-0 rounded-full bg-emerald-400" />
+          <span className="font-medium text-neutral-100">Surf handoff</span>
+          <span className="font-mono text-[10.5px] text-neutral-500">{viewer.profile}</span>
+          {viewer.msg ? <span className="truncate text-neutral-400">· {viewer.msg}</span> : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <a
             href={viewer.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-foreground/85 hover:bg-white/10"
+            className="inline-flex items-center gap-1 rounded-[7px] border border-white/[0.09] bg-white/[0.03] px-2 py-0.5 text-[11px] text-neutral-300 transition-colors hover:border-white/20 hover:text-white"
           >
-            Pop out
-            <ExternalLinkIcon className="size-3" />
+            Open
+            <ArrowUpRightIcon className="size-3" />
           </a>
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            className="cursor-pointer rounded-md p-1 text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
             aria-label={collapsed ? "Expand live view" : "Collapse live view"}
           >
             {collapsed ? (
@@ -86,7 +81,7 @@ function SurfViewerCard({ viewer }: { readonly viewer: SurfViewerInfo }) {
           src={viewer.url}
           title={`Surf live view (${viewer.profile})`}
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals"
-          className="h-[min(440px,38vh)] w-full border-0 bg-black"
+          className="h-[min(440px,36vh)] w-full border-0 bg-[#08090d]"
         />
       ) : null}
     </div>
@@ -133,65 +128,68 @@ function SurfGateCard({
   return (
     <div
       data-custom-surf-gate={gate.level}
-      className="overflow-hidden rounded-2xl border border-amber-400/30 bg-[#0d0f17]/95 p-3 shadow-xl backdrop-blur-xl"
+      className="t3c-glass relative overflow-hidden rounded-[14px] p-3.5"
+      style={{
+        boxShadow:
+          "inset 2px 0 0 rgba(245, 158, 11, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 46px rgba(0, 0, 0, 0.52)",
+      }}
     >
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <ShieldAlertIcon className="size-3.5 shrink-0 text-amber-400" />
-          <span className="font-medium text-foreground">
-            {gate.level === "human" ? "Human approval required" : "Confirm surf action"}
+          <span className="font-medium text-neutral-100">
+            {gate.level === "human" ? "Human approval" : "Confirm action"}
           </span>
-          <span className="rounded-full bg-white/8 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+          <span className="font-mono text-[10.5px] text-neutral-500">
             {gate.profile}
-            {gate.agent ? ` · ${gate.agent}` : ""}
+            {gate.agent ? ` / ${gate.agent}` : ""}
           </span>
         </div>
-        <span className="shrink-0 font-mono text-[11px] text-amber-300 tabular-nums">
-          TTL {formatTtl(gate.expiresAt, nowMs)}
+        <span className="shrink-0 font-mono text-[11px] text-neutral-400 tabular-nums">
+          {formatTtl(gate.expiresAt, nowMs)}
         </span>
       </div>
 
-      <div className="flex flex-col gap-2.5 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row">
         {imgSrc ? (
           <img
             src={imgSrc}
             alt={gate.targetText || gate.target || "Surf action preview"}
-            className="h-24 w-40 shrink-0 rounded-lg border border-white/10 bg-black object-cover"
+            className="h-[88px] w-[148px] shrink-0 rounded-[9px] border border-white/[0.09] bg-black object-cover"
           />
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <code className="rounded bg-white/8 px-1.5 py-0.5 text-[11px] text-blue-200">
+            <code className="rounded-[6px] border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10.5px] text-neutral-200">
               {gate.cmd}
             </code>
             {gate.targetText ? (
-              <span className="truncate font-medium text-foreground">"{gate.targetText}"</span>
+              <span className="truncate font-medium text-neutral-100">"{gate.targetText}"</span>
             ) : null}
             {gate.target ? (
-              <span className="truncate font-mono text-[10.5px] text-muted-foreground">
+              <span className="truncate font-mono text-[10.5px] text-neutral-500">
                 {gate.target}
               </span>
             ) : null}
           </div>
 
-          {gate.note ? <div className="text-[11px] text-amber-200/90">{gate.note}</div> : null}
+          {gate.note ? <div className="text-[11.5px] text-neutral-300">{gate.note}</div> : null}
 
           {gate.url ? (
-            <div className="truncate font-mono text-[10.5px] text-muted-foreground">{gate.url}</div>
+            <div className="truncate font-mono text-[10.5px] text-neutral-500">{gate.url}</div>
           ) : null}
 
           {gate.formSummary.length > 0 ? (
-            <div className="flex flex-wrap gap-1 pt-0.5">
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
               {gate.formSummary.slice(0, 6).map((field, idx) => (
                 <span
                   key={`${field.name || field.label || idx}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-white/8 bg-white/[0.04] px-1.5 py-0.5 text-[10.5px]"
+                  className="inline-flex items-center gap-1 rounded-[6px] border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5 text-[10.5px]"
                 >
-                  <span className="text-muted-foreground">
-                    {field.label || field.name || field.id || "field"}:
+                  <span className="text-neutral-500">
+                    {field.label || field.name || field.id || "field"}
                   </span>
-                  <span className="text-foreground/90">
+                  <span className="text-neutral-200">
                     {field.redacted ? "••••" : field.value || "(empty)"}
                   </span>
                 </span>
@@ -201,17 +199,17 @@ function SurfGateCard({
         </div>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2 border-t border-white/6 pt-2">
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.07] pt-2.5">
         {gate.level === "human" ? (
           <>
             <div className="relative mr-auto flex min-w-44 flex-1 items-center gap-1.5">
-              <KeyRoundIcon className="size-3.5 shrink-0 text-amber-300" />
+              <KeyRoundIcon className="size-3.5 shrink-0 text-neutral-500" />
               <input
                 type="password"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
                 placeholder="Approval PIN / secret"
-                className="h-7 w-full max-w-52 rounded-md border border-white/12 bg-black/40 px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-blue-400/60 focus:outline-none"
+                className="h-7 w-full max-w-52 rounded-[7px] border border-white/[0.11] bg-black/50 px-2.5 text-xs text-neutral-100 placeholder:text-neutral-500 focus:border-[#346BF1] focus:outline-none"
               />
             </div>
             {approvalUrl ? (
@@ -219,10 +217,10 @@ function SurfGateCard({
                 href={approvalUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-blue-400/40 bg-blue-500/15 px-2.5 py-1 text-[11px] font-medium text-blue-200 hover:bg-blue-500/25"
+                className="inline-flex items-center gap-1 rounded-[7px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-white/20 hover:bg-white/[0.08]"
               >
-                Open approval link
-                <ExternalLinkIcon className="size-3" />
+                Approval link
+                <ArrowUpRightIcon className="size-3" />
               </a>
             ) : null}
           </>
@@ -234,7 +232,7 @@ function SurfGateCard({
           type="button"
           disabled={busy}
           onClick={() => void handleAction("gate-reject")}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-white/[0.1] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-neutral-300 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
         >
           <XIcon className="size-3" />
           Reject
@@ -243,7 +241,7 @@ function SurfGateCard({
           type="button"
           disabled={busy || (gate.level === "human" && !pin.trim())}
           onClick={() => void handleAction("gate-approve")}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/20 px-3 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] bg-[#346BF1] px-3 py-1 text-[11px] font-medium text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <CheckIcon className="size-3" />
           Approve
@@ -281,7 +279,7 @@ export function SurfInlineDock({
   if (viewers.length === 0 && gates.length === 0) return null;
 
   return (
-    <div data-custom-surf-dock="true" className="mb-2 flex flex-col gap-2">
+    <div data-custom-surf-dock="true" className="mb-2.5 flex flex-col gap-2.5">
       {viewers.map((viewer) => (
         <SurfViewerCard key={`${viewer.profile}:${viewer.url}`} viewer={viewer} />
       ))}

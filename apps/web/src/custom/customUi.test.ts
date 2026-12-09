@@ -10,16 +10,32 @@ import {
 import { detectProjectTickerKind } from "./ProjectHeaderTicker";
 import { computeStallMinutes, STALL_THRESHOLD_MS } from "./SidebarThreadEnhancements";
 import { extractApprovalUrlsFromText } from "./SurfInlineDock";
+import { T3_LIFTED_THEME } from "./t3LiftedTheme";
 
 describe("accountPalette", () => {
-  it("resolves all 5 configured accounts and ignores unknown/empty inputs", () => {
-    expect(resolveAccountMeta("claudeAgent")?.key).toBe("work");
-    expect(resolveAccountMeta("claudeAgent_personal")?.key).toBe("personal");
-    expect(resolveAccountMeta("claudeAgent_claudia")?.key).toBe("claudia");
+  it("resolves all 5 configured accounts with settings.json colors and ignores unknown inputs", () => {
+    expect(resolveAccountMeta("claudeAgent")).toMatchObject({ key: "work", color: "#ff6f00" });
+    expect(resolveAccountMeta("claudeAgent_personal")).toMatchObject({
+      key: "personal",
+      color: "#dc2626",
+    });
+    expect(resolveAccountMeta("claudeAgent_claudia")).toMatchObject({
+      key: "claudia",
+      color: "#009c3d",
+    });
     expect(resolveAccountMeta("antigravity")?.key).toBe("gemini");
     expect(resolveAccountMeta("opencode")?.key).toBe("opencode");
     expect(resolveAccountMeta("unknown-provider")).toBeNull();
     expect(resolveAccountMeta(null)).toBeNull();
+  });
+});
+
+describe("t3LiftedTheme", () => {
+  it("bundles the T3 lifted theme with dark and light variants and custom CSS", () => {
+    expect(T3_LIFTED_THEME.id).toBe("t3-lifted");
+    expect(T3_LIFTED_THEME.colors.accent).toBe("#346BF1");
+    expect(T3_LIFTED_THEME.variants?.light?.canvas).toBe("#FCFCFC");
+    expect(T3_LIFTED_THEME.css).toContain("--theme-background-image");
   });
 });
 

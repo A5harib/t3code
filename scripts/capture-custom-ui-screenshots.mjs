@@ -19,6 +19,8 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".json": "application/json; charset=utf-8",
@@ -30,42 +32,42 @@ const MOCK_HANDOFF_HTML = `<!doctype html>
 <head>
 <meta charset="utf-8" />
 <style>
-  body { margin: 0; background: #0c1018; color: #f3f4f6; font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
-  .card { width: 420px; border: 1px solid rgba(255,255,255,0.12); background: #131926; border-radius: 16px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
-  .badge { display: inline-block; font-size: 11px; color: #38bdf8; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
-  h1 { font-size: 16px; margin: 0 0 6px; }
-  p { font-size: 12px; color: #9ca3af; margin: 0 0 14px; line-height: 1.45; }
-  .otp { display: flex; gap: 8px; margin-bottom: 14px; }
-  .box { flex: 1; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #0b0f17; border: 1px solid rgba(255,255,255,0.16); font-size: 17px; font-weight: 600; color: #fff; }
-  .btn { width: 100%; height: 34px; border-radius: 10px; border: 0; background: #2563eb; color: #fff; font-weight: 600; font-size: 12.5px; }
+  body { margin: 0; background: #090a0f; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; }
+  .card { width: 410px; border: 1px solid rgba(255,255,255,0.1); background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.01)), #111218; border-radius: 14px; padding: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 20px 50px rgba(0,0,0,0.6); }
+  .meta { font-size: 11px; color: #8c8f99; margin-bottom: 8px; font-family: ui-monospace, monospace; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 6px; color: #f5f5f5; }
+  p { font-size: 12px; color: #9a9da8; margin: 0 0 16px; line-height: 1.5; }
+  .otp { display: flex; gap: 8px; margin-bottom: 16px; }
+  .box { flex: 1; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.12); font-size: 16px; font-weight: 600; color: #f5f5f5; font-family: ui-monospace, monospace; }
+  .btn { width: 100%; height: 34px; border-radius: 8px; border: 0; background: #346BF1; color: #fff; font-weight: 500; font-size: 12.5px; }
 </style>
 </head>
 <body>
   <div class="card">
-    <span class="badge">Live headless browser tab · linkedin / jobs</span>
-    <h1>Check your email for the 6-digit security code</h1>
-    <p>Enter the one-time verification code sent to a***@gmail.com to finish your Senior Engineer application.</p>
+    <div class="meta">linkedin.com/checkpoint/challenge</div>
+    <h1>Enter the 6-digit verification code</h1>
+    <p>Sent to a***@gmail.com to finish your Senior Engineer application.</p>
     <div class="otp">
       <div class="box">4</div>
       <div class="box">8</div>
       <div class="box">2</div>
       <div class="box">9</div>
       <div class="box">1</div>
-      <div class="box">•</div>
+      <div class="box">·</div>
     </div>
-    <button class="btn">Verify &amp; Continue</button>
+    <button class="btn">Verify and continue</button>
   </div>
 </body>
 </html>`;
 
 const MOCK_GATE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="192" viewBox="0 0 320 192">
-  <rect width="320" height="192" fill="#0f172a" />
-  <rect x="16" y="16" width="288" height="160" rx="10" fill="#1e293b" stroke="#334155" />
-  <text x="32" y="46" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Review Senior Engineer Application</text>
-  <rect x="32" y="64" width="256" height="10" rx="4" fill="#334155" />
-  <rect x="32" y="84" width="190" height="10" rx="4" fill="#334155" />
-  <rect x="32" y="118" width="142" height="36" rx="8" fill="#16a34a" stroke="#f59e0b" stroke-width="2.5" />
-  <text x="52" y="140" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Submit application</text>
+  <rect width="320" height="192" fill="#0b0c11" />
+  <rect x="16" y="16" width="288" height="160" rx="10" fill="#14161e" stroke="#262936" />
+  <text x="32" y="46" fill="#f5f5f5" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Review application</text>
+  <rect x="32" y="64" width="256" height="8" rx="4" fill="#262936" />
+  <rect x="32" y="82" width="180" height="8" rx="4" fill="#262936" />
+  <rect x="32" y="118" width="144" height="34" rx="8" fill="#346BF1" stroke="#f59e0b" stroke-width="2" />
+  <text x="52" y="139" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="500">Submit application</text>
 </svg>`;
 
 function startStaticServer() {

@@ -1,4 +1,4 @@
-import { CheckCircle2Icon, ChevronDownIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -128,7 +128,7 @@ export function TodayPanel({
   return (
     <div
       data-custom-today-panel="true"
-      className="mx-1.5 mb-2 rounded-xl border border-white/8 bg-white/[0.025] text-xs"
+      className="t3c-sidebar-card mx-1.5 mb-2 rounded-[10px] text-xs"
     >
       <button
         type="button"
@@ -139,26 +139,25 @@ export function TodayPanel({
       >
         <div className="flex min-w-0 items-center gap-1.5">
           {expanded ? (
-            <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <ChevronDownIcon className="size-3 shrink-0 text-neutral-500" />
           ) : (
-            <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <ChevronRightIcon className="size-3 shrink-0 text-neutral-500" />
           )}
-          <span className="font-medium text-foreground/90">
-            Today · {completedCount}/{totalCount} ran
+          <span className="text-[11.5px] font-medium text-neutral-200">Today</span>
+          <span className="font-mono text-[10.5px] text-neutral-400 tabular-nums">
+            {completedCount}/{totalCount}
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-emerald-400 transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+        <div className="h-[2.5px] w-11 overflow-hidden rounded-full bg-white/[0.09]">
+          <div
+            className="h-full rounded-full bg-neutral-200/85 transition-all duration-300"
+            style={{ width: `${pct}%` }}
+          />
         </div>
       </button>
 
       {expanded ? (
-        <div className="border-t border-white/6 px-1.5 py-1">
+        <div className="border-t border-white/[0.06] px-1.5 py-1">
           {items.map(({ job, ran, countToday, lastAt, latestThread }) => (
             <button
               key={job.id}
@@ -172,27 +171,29 @@ export function TodayPanel({
                   });
                 }
               }}
-              className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-[11px] transition-colors enabled:cursor-pointer enabled:hover:bg-white/[0.06] disabled:cursor-default"
+              className="flex w-full items-center justify-between gap-2 rounded-[7px] px-1.5 py-1 text-left text-[11px] transition-colors enabled:cursor-pointer enabled:hover:bg-white/[0.06] disabled:cursor-default"
             >
-              <span className="flex min-w-0 items-center gap-1.5">
-                {ran ? (
-                  <CheckCircle2Icon className="size-3 shrink-0 text-emerald-400" />
-                ) : (
-                  <CircleIcon className="size-3 shrink-0 text-white/25" />
-                )}
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className={
+                    ran
+                      ? "size-[5px] shrink-0 rounded-full bg-neutral-200"
+                      : "size-[5px] shrink-0 rounded-full border border-neutral-600"
+                  }
+                />
                 <span
                   data-custom-privacy-redact="true"
-                  className={ran ? "truncate text-foreground/95" : "truncate text-muted-foreground"}
+                  className={ran ? "truncate text-neutral-200" : "truncate text-neutral-500"}
                 >
                   {job.label}
                 </span>
               </span>
-              <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+              <span className="shrink-0 font-mono text-[10px] text-neutral-500 tabular-nums">
                 {countToday > 1
                   ? `${countToday}x`
                   : ran && lastAt
                     ? formatShortTime(lastAt) || "ran"
-                    : "pending"}
+                    : "·"}
               </span>
             </button>
           ))}
