@@ -85,12 +85,9 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
       {accounts.map((account) => {
         const meta = resolveAccountMeta(account.id);
         const name = account.label || meta.label;
-        // The number is whichever limit is closer to running out.
-        const left = [account.sessionPct, account.weeklyPct]
-          .map(percentLeft)
-          .filter((pct) => pct !== null);
-        const tightest = left.length === 0 ? null : Math.min(...left);
-        const low = tightest !== null && tightest <= LOW_PCT;
+        // The number is the 5-hour session. The week is the inner ring and the tooltip.
+        const left = percentLeft(account.sessionPct);
+        const low = left !== null && left <= LOW_PCT;
         return (
           <Tip
             key={account.id}
@@ -118,7 +115,7 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
               )}
             >
               <UsageRings account={account} color={meta.color} />
-              {tightest === null ? "?" : `${tightest}%`}
+              {left === null ? "?" : `${left}%`}
             </button>
           </Tip>
         );
