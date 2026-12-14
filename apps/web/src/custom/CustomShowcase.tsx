@@ -481,6 +481,7 @@ function ShowcaseApp() {
           initialExpanded={view === "1"}
           previewThreads={SHOWCASE_TODAY_THREADS}
           onOpenThread={() => undefined}
+          onStartJob={() => undefined}
         />
 
         <div className="px-2 pb-1 text-[10px] font-medium tracking-wider text-neutral-500 uppercase">

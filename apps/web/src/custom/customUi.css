@@ -89,15 +89,8 @@ html[data-custom-privacy="on"] [data-custom-privacy-redact="true"]:not(:hover) {
   opacity: 1 !important;
 }
 
-/* --- Feature #3: Stalled Running Thread Row Wash --- */
-[data-custom-stalled="true"] {
-  background: linear-gradient(
-    90deg,
-    rgba(245, 158, 11, 0.08),
-    rgba(245, 158, 11, 0.015)
-  ) !important;
-  box-shadow: inset 2px 0 0 rgba(245, 158, 11, 0.72) !important;
-}
+/* --- Feature #3: Stalled Running Thread --- */
+/* The "quiet Nm" badge carries the signal; the row itself stays unstyled. */
 
 /* --- Feature #11: Composer Border Account Tint (synced to settings.json) --- */
 /* Work: #ff6f00 */
