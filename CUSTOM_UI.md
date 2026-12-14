@@ -14,19 +14,19 @@ Pick the published folder, never `apps/web/dist`. A build empties `dist` while t
 
 ## What it adds
 
-| Where              | What                                                              | File                                  |
-| ------------------ | ----------------------------------------------------------------- | ------------------------------------- |
-| Sidebar footer     | Open Surf button, with a profile menu sorted by most used         | `SurfFooterPill.tsx`                  |
-| Sidebar footer     | Claude usage ring per account, click to refresh                   | `LimitsStrip.tsx`                     |
-| Sidebar footer     | Hide project and thread names (`Alt+Shift+P`)                     | `privacyMode.ts`, `customUi.css`      |
-| Sidebar top        | Today's recurring jobs, with a run button on each                 | `TodayPanel.tsx`                      |
-| Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes | `SidebarThreadEnhancements.tsx`       |
-| Chat header        | LinkedIn quota and Moxel reel stats in their projects             | `ProjectHeaderTicker.tsx`             |
-| Chat header        | Child thread count, list and "sum up" button                      | `FanOutBoard.tsx`                     |
-| Above the composer | Surf live view and approval cards                                 | `SurfInlineDock.tsx`                  |
-| Composer           | Four quick prompts when the text has an X or GitHub link          | `LinkTriageChips.tsx`                 |
-| Chat               | Star drift background                                             | `StarDrift.tsx`, `starDriftEngine.ts` |
-| Chat               | "MCP server needs a sign-in" notices are hidden                   | `apps/web/src/session-logic.ts`       |
+| Where              | What                                                                                     | File                                  |
+| ------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------- |
+| Sidebar footer     | Open Surf button, with a profile menu sorted by most used                                | `SurfFooterPill.tsx`                  |
+| Sidebar footer     | Claude session usage left per account, with the week as the inner ring. Click to refresh | `LimitsStrip.tsx`                     |
+| Sidebar footer     | Hide project and thread names (`Alt+Shift+P`)                                            | `privacyMode.ts`, `customUi.css`      |
+| Sidebar top        | Today's recurring jobs, with a run button on each                                        | `TodayPanel.tsx`                      |
+| Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes                        | `SidebarThreadEnhancements.tsx`       |
+| Chat header        | LinkedIn quota and Moxel reel stats in their projects                                    | `ProjectHeaderTicker.tsx`             |
+| Chat header        | Child thread count, list and "sum up" button                                             | `FanOutBoard.tsx`                     |
+| Above the composer | Surf live view and approval cards                                                        | `SurfInlineDock.tsx`                  |
+| Composer           | Four quick prompts when the text has an X or GitHub link                                 | `LinkTriageChips.tsx`                 |
+| Chat               | Star drift background                                                                    | `StarDrift.tsx`, `starDriftEngine.ts` |
+| Chat               | "MCP server needs a sign-in" notices are hidden                                          | `apps/web/src/session-logic.ts`       |
 
 A sign-in card still shows when you asked an agent to add that MCP server.
 
