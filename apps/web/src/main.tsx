@@ -4,6 +4,9 @@ import ReactDOM from "react-dom/client";
 
 import "@fontsource-variable/inter";
 import "./index.css";
+// [custom-ui]
+import "./custom/customUi.css";
+import { initPrivacyMode } from "./custom/privacyMode";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";
@@ -15,6 +18,9 @@ import { chunkLoadState } from "./lib/chunkReloadGuard";
 
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
+
+// [custom-ui]
+import.meta.hot?.dispose(initPrivacyMode());
 
 const router = startAppServices();
 

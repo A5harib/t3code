@@ -191,6 +191,8 @@ import {
 import type { SidebarThreadSummary } from "../types";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { cn } from "~/lib/utils";
+// [custom-ui]
+import { TodayPanel } from "~/custom/TodayPanel";
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
@@ -3715,6 +3717,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
+          {/* // [custom-ui] */}
+          {!isSearchingThreads ? (
+            <TodayPanel
+              onOpenThread={(t) => {
+                void navigateToThread(scopeThreadRef(t.environmentId, t.id));
+              }}
+              onStartJob={({ command, lastThread }) => {
+                const projectRef =
+                  lastThread?.projectId !== undefined
+                    ? scopeProjectRef(lastThread.environmentId, lastThread.projectId)
+                    : newThreadContext.defaultProjectRef;
+                if (!projectRef) {
+                  openCommandPalette({ open: "new-thread-in" });
+                  return;
+                }
+                if (isMobile) setOpenMobile(false);
+                void handleNewThread(projectRef, { prompt: command });
+              }}
+            />
+          ) : null}
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext

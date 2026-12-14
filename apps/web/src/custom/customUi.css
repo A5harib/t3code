@@ -1,0 +1,36 @@
+/* Hide names (Alt+Shift+P): project and thread names stay blank until you hover them.
+   Nothing here sets a color, so the active theme is untouched. */
+html[data-custom-privacy="on"]
+  [data-chat-header]
+  :is(button, a):has([data-slot="project-monogram"], [data-thread-title-chevron]),
+html[data-custom-privacy="on"] [data-chat-header] [data-slot="project-monogram"],
+html[data-custom-privacy="on"] [data-chat-header] [data-parent-breadcrumb-ellipsis],
+html[data-custom-privacy="on"] [data-chat-header] [data-workspace-breadcrumb],
+html[data-custom-privacy="on"] [data-thread-item] :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-sidebar-row] :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-custom-privacy-redact="true"] {
+  transition: opacity 0.15s ease !important;
+}
+
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  :is(button, a):has([data-slot="project-monogram"], [data-thread-title-chevron]),
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-slot="project-monogram"],
+html[data-custom-privacy="on"]
+  [data-chat-column]:not(:hover)
+  [data-chat-header]
+  [data-parent-breadcrumb-ellipsis],
+html[data-custom-privacy="on"] [data-chat-column]:not(:hover) [data-chat-header] h2,
+html[data-custom-privacy="on"]
+  [data-thread-item]:not(:hover)
+  :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"]
+  [data-sidebar-row]:not(:hover)
+  :is([data-slot="project-monogram"], .truncate),
+html[data-custom-privacy="on"] [data-custom-privacy-redact="true"]:not(:hover) {
+  opacity: 0 !important;
+}

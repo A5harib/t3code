@@ -126,6 +126,8 @@ import {
   setFileDragActive,
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
+// [custom-ui]
+import { computeStallMinutes, StallBadge, useMinuteTick } from "~/custom/SidebarThreadEnhancements";
 import {
   ThreadLinkedIssueBadgeControl,
   ThreadPullRequestBadgeControl,
@@ -1137,6 +1139,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const prStatus = prStatusIndicator(pr, linkedPullRequestStatus?.sourceControlProvider, messages);
 
   const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  // [custom-ui]
+  const isWorkingForStall = status === "preparing" || status === "working";
+  const nowMinuteTick = useMinuteTick(isWorkingForStall);
+  const stallActivityIso = resolveThreadActivityTimestamp(thread);
+  const stallActivityMs = stallActivityIso ? Date.parse(stallActivityIso) : null;
+  const stallMinutes = computeStallMinutes(
+    isWorkingForStall,
+    stallActivityMs !== null && Number.isFinite(stallActivityMs) ? stallActivityMs : null,
+    nowMinuteTick,
+  );
   const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const showInstanceBadge =
     providerEntry !== null &&
@@ -1976,6 +1988,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
+            {/* // [custom-ui] */}
+            {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2198,6 +2212,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             >
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
+              {/* // [custom-ui] */}
+              {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
               {/* Left of the status slot, the pin would slide when hover swaps the
                   label for the wider row controls. */}
               {pinIndicator}
@@ -2403,6 +2419,16 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     currentGitBranch: visibleGitStatus?.refName ?? null,
   });
   const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
+  // [custom-ui]
+  const isWorkingForStall = status === "preparing" || status === "working";
+  const nowMinuteTick = useMinuteTick(isWorkingForStall);
+  const stallActivityIso = resolveThreadActivityTimestamp(thread);
+  const stallActivityMs = stallActivityIso ? Date.parse(stallActivityIso) : null;
+  const stallMinutes = computeStallMinutes(
+    isWorkingForStall,
+    stallActivityMs !== null && Number.isFinite(stallActivityMs) ? stallActivityMs : null,
+    nowMinuteTick,
+  );
   const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
   const showInstanceBadge =
     providerEntry !== null &&
@@ -2537,6 +2563,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 settled={props.isSettled}
               />
             </span>
+            {/* // [custom-ui] */}
+            {stallMinutes !== null ? <StallBadge minutes={stallMinutes} /> : null}
             <span className="min-w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
               <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
             </span>

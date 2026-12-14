@@ -383,6 +383,10 @@ import {
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
+// [custom-ui]
+import { FanOutBoardPanel } from "../custom/FanOutBoard";
+import { SurfInlineDock } from "../custom/SurfInlineDock";
+import { StarDrift } from "../custom/StarDrift";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -4133,6 +4137,21 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {/* // [custom-ui] */}
+        <FanOutBoardPanel
+          environmentId={activeThread.environmentId}
+          threadId={activeThread.id}
+          onOpenThread={onOpenRelatedThreadStable}
+          onCollectResults={(promptText) => {
+            if (composerRef.current?.replacePrompt) {
+              composerRef.current.replacePrompt(promptText);
+            } else {
+              setComposerDraftPrompt(composerDraftTarget, promptText);
+              window.requestAnimationFrame(() => composerRef.current?.focusAtEnd());
+            }
+          }}
+        />
+
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4178,8 +4197,10 @@ export default function ChatView(props: ChatViewProps) {
             />
             <div
               {...conversationArea}
-              className="relative flex min-h-0 flex-1 flex-col bg-background"
+              className="relative isolate flex min-h-0 flex-1 flex-col bg-background"
             >
+              {/* // [custom-ui] */}
+              <StarDrift />
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   turnNavigationRef={turnNavigationRef}
@@ -4362,6 +4383,8 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {/* // [custom-ui] */}
+                    <SurfInlineDock messages={timelineMessages} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

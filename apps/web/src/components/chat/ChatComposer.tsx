@@ -244,6 +244,8 @@ import {
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
 import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
+// [custom-ui]
+import { LinkTriageChips } from "~/custom/LinkTriageChips";
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
@@ -391,6 +393,8 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
+  // [custom-ui]
+  replacePrompt?: (text: string) => void;
   addDroppedFiles: (files: File[]) => void;
   readonly acceptsNewAttachments: boolean;
   /**
@@ -4324,6 +4328,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger.click();
       },
       compactContext: compactThreadContextStable,
+      // [custom-ui]
+      replacePrompt: (text: string) => {
+        applyPromptReplacementStable(0, promptRef.current.length, text, {
+          expandedCursorAfterReplace: text.length,
+          focusEditorAfterReplace: true,
+        });
+      },
       isModelPickerOpen: () => isComposerModelPickerOpen,
       isVoiceInputActive: () => voiceInputActive,
       requestStop: () => {
@@ -4886,6 +4897,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerAttachmentMediaRow}
                 {composerAttachmentFileList}
               </div>
+
+              {/* // [custom-ui] */}
+              {!isComposerCollapsedMobile ? (
+                <LinkTriageChips
+                  prompt={prompt}
+                  onApplyPrompt={(nextText) =>
+                    applyPromptReplacementStable(0, promptRef.current.length, nextText)
+                  }
+                />
+              ) : null}
 
               <div
                 className={cn(
