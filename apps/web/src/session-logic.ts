@@ -628,6 +628,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
+    // [custom-ui] "MCP server X needs a sign-in", once per plugin server, on every new session. A
+    // sign-in an agent asked for on the user's behalf still shows.
+    if (item.type === "system_notice" && item.mcpSignIn && !item.mcpSignIn.requested) continue;
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&

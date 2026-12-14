@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { resolveAccountMeta } from "./accountPalette";
+import { createPolledStore } from "./bridgeClient";
+import { percentLeft } from "./LimitsStrip";
 import { buildTriagePrompt, detectTriageLinks } from "./LinkTriageChips";
 import {
   isPrivacyHotkeyEvent,
@@ -9,33 +11,80 @@ import {
 } from "./privacyMode";
 import { detectProjectTickerKind } from "./ProjectHeaderTicker";
 import { computeStallMinutes, STALL_THRESHOLD_MS } from "./SidebarThreadEnhancements";
+import { resolveSurfProfile } from "./SurfFooterPill";
 import { extractApprovalUrlsFromText } from "./SurfInlineDock";
-import { T3_LIFTED_THEME } from "./t3LiftedTheme";
 
 describe("accountPalette", () => {
-  it("resolves all 5 configured accounts with settings.json colors and ignores unknown inputs", () => {
-    expect(resolveAccountMeta("claudeAgent")).toMatchObject({ key: "work", color: "#ff6f00" });
-    expect(resolveAccountMeta("claudeAgent_personal")).toMatchObject({
-      key: "personal",
-      color: "#dc2626",
-    });
-    expect(resolveAccountMeta("claudeAgent_claudia")).toMatchObject({
-      key: "claudia",
-      color: "#009c3d",
-    });
-    expect(resolveAccountMeta("antigravity")?.key).toBe("gemini");
-    expect(resolveAccountMeta("opencode")?.key).toBe("opencode");
-    expect(resolveAccountMeta("unknown-provider")).toBeNull();
-    expect(resolveAccountMeta(null)).toBeNull();
+  it("matches the account colors in settings.json and falls back to work", () => {
+    expect(resolveAccountMeta("personal").color).toBe("#dc2626");
+    expect(resolveAccountMeta(" Claudia ").color).toBe("#009c3d");
+    expect(resolveAccountMeta("unknown").label).toBe("Work");
   });
 });
 
-describe("t3LiftedTheme", () => {
-  it("bundles the T3 lifted theme with dark and light variants and custom CSS", () => {
-    expect(T3_LIFTED_THEME.id).toBe("t3-lifted");
-    expect(T3_LIFTED_THEME.colors.accent).toBe("#346BF1");
-    expect(T3_LIFTED_THEME.variants?.light?.canvas).toBe("#FCFCFC");
-    expect(T3_LIFTED_THEME.css).toContain("--theme-background-image");
+describe("percentLeft", () => {
+  it("turns used into left and keeps unknown unknown", () => {
+    expect([0, 47.4, 100, 130].map(percentLeft)).toEqual([100, 53, 0, 0]);
+    expect(percentLeft(null)).toBeNull();
+  });
+});
+
+describe("resolveSurfProfile", () => {
+  const profiles = [
+    { name: "a5harib", running: false, launches: 274, lastUsedAt: 2 },
+    { name: "default", running: true, launches: 142, lastUsedAt: 3 },
+  ];
+  it("opens the last pick, or the most used before any pick", () => {
+    expect(resolveSurfProfile(profiles, null)).toBe("a5harib");
+    expect(resolveSurfProfile(profiles, "default")).toBe("default");
+    expect(resolveSurfProfile(profiles, "deleted")).toBe("a5harib");
+    expect(resolveSurfProfile([], "default")).toBeNull();
+  });
+});
+
+describe("createPolledStore", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("wakes React only when the answer changes and slows down while the bridge is off", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", {
+      hidden: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    });
+    let body: string | null = '{"n":1}';
+    const fetchMock = vi.fn(async () => {
+      if (body === null) throw new Error("offline");
+      return new Response(body);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const store = createPolledStore<{ n: number }>("/x", 10_000);
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getSnapshot()).toEqual({ data: { n: 1 }, offline: false });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    body = null;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(store.getSnapshot()).toEqual({ data: { n: 1 }, offline: true });
+    expect(listener).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });
 

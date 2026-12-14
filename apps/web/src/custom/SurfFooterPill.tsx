@@ -1,12 +1,63 @@
-import { EyeIcon, EyeOffIcon, RefreshCwIcon, XIcon } from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
 import { useState } from "react";
-import { runSurfAction, useSurfState, type SurfStateResponse } from "./bridgeClient";
-import { togglePrivacyMode, usePrivacyMode } from "./privacyMode";
 
-function formatCooldownMins(remainingMs: number): string {
-  const mins = Math.max(1, Math.ceil(remainingMs / 60_000));
-  return `${mins}m`;
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuItemLabel,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
+import { Spinner } from "~/components/ui/spinner";
+import { toastManager } from "~/components/ui/toast";
+import { cn } from "~/lib/utils";
+import {
+  runSurfAction,
+  useSurfState,
+  type SurfProfileInfo,
+  type SurfStateResponse,
+} from "./bridgeClient";
+import {
+  AgentIcon,
+  CaretIcon,
+  CooldownIcon,
+  EyeIcon,
+  EyeOffIcon,
+  HideWindowIcon,
+  StopIcon,
+  SurfIcon,
+  SyncIcon,
+  Tip,
+} from "./icons";
+import { togglePrivacyMode, usePrivacyMode } from "./privacyMode";
+import { useMinuteTick } from "./SidebarThreadEnhancements";
+import { formatSince } from "./timeLabels";
+
+const LAST_PROFILE_KEY = "t3c.surf.profile";
+
+function readLastProfile(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_PROFILE_KEY);
+  } catch {
+    return null;
+  }
 }
+
+/** The button reopens your last pick; before any pick, or once it is deleted, the most used. */
+export function resolveSurfProfile(
+  profiles: ReadonlyArray<SurfProfileInfo>,
+  lastPicked: string | null,
+): string | null {
+  if (lastPicked !== null && profiles.some((profile) => profile.name === lastPicked)) {
+    return lastPicked;
+  }
+  return profiles[0]?.name ?? null;
+}
+
+const ICON_BUTTON =
+  "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset";
 
 export function SurfFooterPill({
   previewState,
@@ -16,244 +67,193 @@ export function SurfFooterPill({
   readonly initialOpen?: boolean;
 }) {
   const polled = useSurfState(previewState === undefined);
-  const privacyMode = usePrivacyMode();
-  const [open, setOpen] = useState(initialOpen);
-  const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const privacyOn = usePrivacyMode() === "on";
+  const [menuOpen, setMenuOpen] = useState(initialOpen);
+  const [lastPicked, setLastPicked] = useState(readLastProfile);
+  const [busy, setBusy] = useState(false);
+  const nowMs = useMinuteTick(menuOpen);
 
   const state = previewState ?? polled.data;
-  const activeProfile = selectedProfile ?? state?.currentProfile ?? "default";
-  const profiles = state?.profiles?.length ? state.profiles : [activeProfile];
-  const soonestCooldown = state?.cooldowns?.[0] ?? null;
+  const profiles = state?.profiles ?? [];
+  const profile = resolveSurfProfile(profiles, lastPicked);
+  const ready = profile !== null && !(previewState === undefined && polled.offline);
 
-  const triggerSurfAction = async (label: string, payload: Parameters<typeof runSurfAction>[0]) => {
-    if (previewState) return;
-    setBusyAction(label);
-    setFeedback(null);
+  const run = async (payload: Parameters<typeof runSurfAction>[0]) => {
+    if (previewState || busy) return;
+    setBusy(true);
     try {
-      const res = await runSurfAction(payload);
-      setFeedback(res.ok ? res.output || `${label} ok` : res.error || `${label} failed`);
+      const result = await runSurfAction(payload);
+      if (!result.ok) {
+        toastManager.add({
+          type: "error",
+          title: `Surf: ${payload.profile}`,
+          description: result.error ?? "Surf did not answer",
+        });
+      }
     } finally {
-      setBusyAction(null);
+      setBusy(false);
     }
   };
 
+  const open = (name: string) => {
+    setLastPicked(name);
+    try {
+      window.localStorage.setItem(LAST_PROFILE_KEY, name);
+    } catch {
+      // The pick still applies to this window.
+    }
+    void run({ action: "show", profile: name });
+  };
+
+  const running = profiles.some((entry) => entry.name === profile && entry.running);
+  const agents = state?.agents ?? [];
+  const cooldowns = state?.cooldowns ?? [];
+
   return (
-    <div className="relative flex w-full items-center gap-1.5" data-custom-surf-footer="true">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        data-custom-surf-pill="true"
-        className="t3c-sidebar-card flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[11px] text-neutral-200 transition-colors hover:border-white/16"
-        title="Surf browser status & controls"
-      >
-        <span
-          className={
-            state?.daemonRunning
-              ? "size-[5px] shrink-0 rounded-full bg-emerald-400"
-              : "size-[5px] shrink-0 rounded-full bg-neutral-600"
+    <div className="flex w-full items-center gap-0.5" data-custom-surf-footer="true">
+      <div className="flex min-w-0 flex-1 items-center rounded-md transition-colors hover:bg-sidebar-row-hover">
+        <Tip
+          label={
+            ready ? `Open Surf as ${profile}` : "Surf is offline. Run scripts/start-bridge.vbs"
           }
-        />
-        <span className="min-w-0 flex-1 truncate text-left font-medium text-neutral-200">
-          surf <span className="font-normal text-neutral-400">/ {activeProfile}</span>
-        </span>
-        <span className="shrink-0 font-mono text-[10px] text-neutral-400 tabular-nums">
-          {state?.daemonRunning ? `${state.totalTabs}t` : polled.offline ? "off" : "idle"}
-        </span>
-        {soonestCooldown ? (
-          <span
-            title={`Cooldown on ${soonestCooldown.domain}: ${soonestCooldown.reason || "rate limit"}`}
-            className="shrink-0 font-mono text-[10px] text-amber-400/90 tabular-nums"
-          >
-            · {soonestCooldown.domain.replace(/^www\./, "").split(".")[0]}{" "}
-            {formatCooldownMins(soonestCooldown.remainingMs)}
-          </span>
-        ) : null}
-      </button>
-
-      <button
-        type="button"
-        onClick={() => togglePrivacyMode()}
-        data-custom-privacy-toggle="true"
-        aria-pressed={privacyMode === "on"}
-        title={
-          privacyMode === "on"
-            ? "Privacy mode ON (Alt+Shift+P to disable)"
-            : "Privacy mode OFF (Alt+Shift+P to enable)"
-        }
-        className={
-          privacyMode === "on"
-            ? "inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/25 bg-white/[0.11] px-2 text-[11px] font-medium text-white transition-colors hover:bg-white/[0.15]"
-            : "t3c-sidebar-card inline-flex h-[30px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-[11px] text-neutral-400 transition-colors hover:border-white/16 hover:text-neutral-200"
-        }
-      >
-        {privacyMode === "on" ? (
-          <EyeOffIcon className="size-3 shrink-0" />
-        ) : (
-          <EyeIcon className="size-3 shrink-0" />
-        )}
-        <span className="text-[10.5px]">{privacyMode === "on" ? "Hidden" : "Priv"}</span>
-      </button>
-
-      {open ? (
-        <div
-          data-custom-surf-popover="true"
-          className="t3c-glass absolute bottom-full left-0 z-50 mb-2 w-[272px] rounded-[14px] p-3 text-xs"
         >
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={
-                  state?.daemonRunning
-                    ? "size-[5px] rounded-full bg-emerald-400"
-                    : "size-[5px] rounded-full bg-neutral-600"
-                }
+          <button
+            type="button"
+            aria-label={profile ? `Open Surf as ${profile}` : "Open Surf"}
+            data-custom-surf-pill="true"
+            disabled={!ready || busy}
+            onClick={() => {
+              if (profile) open(profile);
+            }}
+            className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-2 text-left text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset disabled:cursor-default disabled:text-muted-foreground"
+          >
+            {busy ? (
+              <Spinner size="sm" />
+            ) : (
+              <SurfIcon className={running ? "text-success" : "text-muted-foreground"} />
+            )}
+            <span className="truncate">{profile ?? "Surf"}</span>
+          </button>
+        </Tip>
+
+        <Menu open={menuOpen} onOpenChange={setMenuOpen}>
+          <MenuTrigger
+            aria-label="Choose a Surf profile"
+            disabled={profiles.length === 0}
+            render={
+              <button
+                type="button"
+                className={cn(ICON_BUTTON, "hover:bg-transparent disabled:opacity-40")}
               />
-              <span className="font-medium text-neutral-100">Surf</span>
-              <span className="font-mono text-[10.5px] text-neutral-400">{activeProfile}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="cursor-pointer rounded-md p-1 text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
-              aria-label="Close Surf popover"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          </div>
-
-          <div className="mb-3 grid grid-cols-3 divide-x divide-white/[0.08] overflow-hidden rounded-[9px] border border-white/[0.09] bg-white/[0.03]">
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() =>
-                void triggerSurfAction("show", { action: "show", profile: activeProfile })
-              }
-              className="cursor-pointer py-1.5 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] disabled:opacity-50"
-            >
-              Show
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() =>
-                void triggerSurfAction("hide", { action: "hide", profile: activeProfile })
-              }
-              className="cursor-pointer py-1.5 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] disabled:opacity-50"
-            >
-              Hide
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() =>
-                void triggerSurfAction("sync", { action: "sync", profile: activeProfile })
-              }
-              className="inline-flex cursor-pointer items-center justify-center gap-1 py-1.5 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] disabled:opacity-50"
-            >
-              {busyAction === "sync" ? <RefreshCwIcon className="size-3 animate-spin" /> : null}
-              Sync
-            </button>
-          </div>
-
-          <div className="mb-3">
-            <div className="mb-1.5 text-[10px] font-medium tracking-wider text-neutral-500 uppercase">
-              Profile
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {profiles.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setSelectedProfile(p)}
-                  className={
-                    p === activeProfile
-                      ? "cursor-pointer rounded-[7px] border border-white/25 bg-white/[0.12] px-2 py-0.5 text-[10.5px] font-medium text-white"
-                      : "cursor-pointer rounded-[7px] border border-white/[0.07] bg-white/[0.02] px-2 py-0.5 text-[10.5px] text-neutral-400 transition-colors hover:border-white/14 hover:text-neutral-200"
-                  }
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {state?.agents && state.agents.length > 0 ? (
-            <div className="mb-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium tracking-wider text-neutral-500 uppercase">
-                <span>Agents</span>
-                <span className="font-mono">{state.agents.length}</span>
-              </div>
-              <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
-                {state.agents.map((ag) => (
-                  <div
-                    key={`${ag.profile}:${ag.id}`}
-                    className="flex items-center justify-between gap-2 rounded-[8px] border border-white/[0.07] bg-white/[0.025] px-2 py-1.5"
+            }
+          >
+            <CaretIcon className="rotate-180" />
+          </MenuTrigger>
+          <MenuPopup side="top" align="end" className="w-60">
+            <MenuGroup className="max-h-72 overflow-y-auto">
+              {profiles.map((entry) => {
+                const agentCount = agents.filter((agent) => agent.profile === entry.name).length;
+                return (
+                  <MenuItem
+                    key={entry.name}
+                    data-custom-surf-profile={entry.name}
+                    onClick={() => open(entry.name)}
+                    aria-label={`Open ${entry.name}`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11px] font-medium text-neutral-200">
-                        {ag.id}{" "}
-                        <span className="font-mono text-[10px] font-normal text-neutral-400">
-                          {ag.tabCount}t
+                    <MenuItemLabel className="flex-1">
+                      <span className={cn(entry.name === profile && "font-medium")}>
+                        {entry.name}
+                      </span>
+                    </MenuItemLabel>
+                    {agentCount > 0 ? (
+                      <Tip label={`${agentCount} agent${agentCount === 1 ? "" : "s"} working here`}>
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                          <AgentIcon className="size-3.5" />
+                          {agentCount}
                         </span>
-                      </div>
-                      <div className="truncate text-[10px] text-neutral-500">
-                        {ag.url || ag.state}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() =>
-                        void triggerSurfAction("kill-agent", {
-                          action: "kill-agent",
-                          profile: ag.profile,
-                          agentId: ag.id,
-                        })
-                      }
-                      className="shrink-0 cursor-pointer rounded-[6px] border border-white/[0.09] px-1.5 py-0.5 text-[10px] font-medium text-neutral-400 transition-colors hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-300 disabled:opacity-50"
-                    >
-                      Kill
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="mb-2 text-[11px] text-neutral-500">
-              {state?.daemonRunning ? "No active agents" : "Daemon idle"}
-            </div>
-          )}
+                      </Tip>
+                    ) : null}
+                    {entry.running ? (
+                      <SurfIcon aria-label="Running" className="size-3.5 text-success" />
+                    ) : (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatSince(entry.lastUsedAt)}
+                      </span>
+                    )}
+                  </MenuItem>
+                );
+              })}
+            </MenuGroup>
 
-          {state?.cooldowns && state.cooldowns.length > 0 ? (
-            <div className="border-t border-white/[0.07] pt-2">
-              <div className="mb-1 text-[10px] font-medium tracking-wider text-neutral-500 uppercase">
-                Cooldowns
-              </div>
-              <div className="flex flex-col gap-1">
-                {state.cooldowns.map((cd) => (
-                  <div
-                    key={`${cd.profile}:${cd.domain}`}
-                    className="flex items-center justify-between gap-2 text-[11px]"
+            {agents.length > 0 || cooldowns.length > 0 ? <MenuSeparator /> : null}
+            {agents.map((agent) => (
+              <MenuItem
+                key={`${agent.profile}:${agent.id}`}
+                aria-label={`Stop agent ${agent.id}`}
+                title={`Stop ${agent.id}\n${agent.url}`}
+                onClick={() =>
+                  void run({ action: "kill-agent", profile: agent.profile, agentId: agent.id })
+                }
+              >
+                <AgentIcon />
+                <MenuItemLabel className="flex-1">{agent.id}</MenuItemLabel>
+                <StopIcon />
+              </MenuItem>
+            ))}
+            {cooldowns.map((cooldown) => (
+              <Tip
+                key={`${cooldown.profile}:${cooldown.domain}`}
+                label={cooldown.reason || "Surf is waiting before it uses this site again"}
+              >
+                <div className="flex min-h-7 items-center gap-2 px-2 text-sm text-muted-foreground">
+                  <CooldownIcon className="-mx-0.5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{cooldown.domain}</span>
+                  <span className="text-xs tabular-nums">
+                    {Math.max(1, Math.ceil((cooldown.until - nowMs) / 60_000))}m
+                  </span>
+                </div>
+              </Tip>
+            ))}
+
+            {profile && running ? (
+              <>
+                <MenuSeparator />
+                <div className="flex gap-1">
+                  <MenuItem
+                    aria-label={`Hide the ${profile} window`}
+                    title={`Hide the ${profile} window`}
+                    className="flex-1 justify-center"
+                    onClick={() => void run({ action: "hide", profile })}
                   >
-                    <span className="truncate text-neutral-300">{cd.domain}</span>
-                    <span className="shrink-0 font-mono text-[10.5px] text-amber-400 tabular-nums">
-                      {formatCooldownMins(cd.remainingMs)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
+                    <HideWindowIcon />
+                  </MenuItem>
+                  <MenuItem
+                    aria-label={`Sync logins for ${profile}`}
+                    title={`Sync logins for ${profile}`}
+                    className="flex-1 justify-center"
+                    onClick={() => void run({ action: "sync", profile })}
+                  >
+                    <SyncIcon />
+                  </MenuItem>
+                </div>
+              </>
+            ) : null}
+          </MenuPopup>
+        </Menu>
+      </div>
 
-          {feedback ? (
-            <div className="mt-2 truncate border-t border-white/[0.07] pt-1.5 font-mono text-[10px] text-neutral-400">
-              {feedback}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <Tip label={privacyOn ? "Show names (Alt+Shift+P)" : "Hide names (Alt+Shift+P)"}>
+        <button
+          type="button"
+          onClick={() => togglePrivacyMode()}
+          data-custom-privacy-toggle="true"
+          aria-label="Hide project and thread names"
+          aria-pressed={privacyOn}
+          className={cn(ICON_BUTTON, privacyOn && "text-foreground")}
+        >
+          {privacyOn ? <EyeOffIcon /> : <EyeIcon />}
+        </button>
+      </Tip>
     </div>
   );
 }

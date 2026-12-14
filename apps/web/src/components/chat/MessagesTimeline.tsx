@@ -26,9 +26,7 @@ import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
-import { deriveTimelineJumpRailItems, deriveTimelineMinimapItems } from "./timelineMinimapItems";
-// [custom-ui]
-import { TimelineJumpRail } from "~/custom/TimelineJumpRail";
+import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import {
   type AssistantCitation,
   type EnvironmentId,
@@ -820,8 +818,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const runs = useStableHandoffRuns(runsProp);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
-  // [custom-ui]
-  const jumpRailItems = deriveTimelineJumpRailItems(rows);
   const restoreRowIndex =
     restoringThreadPosition && rememberedPosition?.atEnd === false
       ? rows.findIndex((row) => row.id === rememberedPosition.rowId)
@@ -1800,24 +1796,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
               currentIndex={minimapCurrentIndex}
               atEnd={minimapAtEnd}
               stripMap={minimapStripMap}
-              onWheel={forwardMinimapWheel}
-              onSelect={(item) => {
-                navigateTimeline();
-                void listRef.current?.scrollToIndex({
-                  index: item.rowIndex,
-                  animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-                  viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-                });
-              }}
-            />
-            {/* // [custom-ui] */}
-            <TimelineJumpRail
-              items={jumpRailItems}
-              activeRowIndex={
-                minimapCurrentIndex !== null
-                  ? (minimapItems[minimapCurrentIndex]?.rowIndex ?? null)
-                  : null
-              }
               onWheel={forwardMinimapWheel}
               onSelect={(item) => {
                 navigateTimeline();

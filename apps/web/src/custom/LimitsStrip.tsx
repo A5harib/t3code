@@ -1,49 +1,65 @@
-import { RefreshCwIcon } from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
 import { useState } from "react";
-import { resolveAccountMetaFromLimitId } from "./accountPalette";
+
+import { cn } from "~/lib/utils";
+import { resolveAccountMeta } from "./accountPalette";
 import {
   refreshClaudeLimits,
   useClaudeLimits,
   type ClaudeAccountUsage,
   type ClaudeLimitsResponse,
 } from "./bridgeClient";
+import { Tip } from "./icons";
+import { formatReset } from "./timeLabels";
 
-function formatResetTime(isoOrText: string | null | undefined): string {
-  if (!isoOrText) return "reset unknown";
-  const parsed = Date.parse(isoOrText);
-  if (!Number.isFinite(parsed)) return isoOrText;
-  const diffMs = parsed - Date.now();
-  if (diffMs <= 0) return "resetting soon";
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `in ${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  if (hrs < 24) return `in ${hrs}h ${remMins}m`;
-  const days = Math.floor(hrs / 24);
-  return `in ${days}d ${hrs % 24}h`;
+const LOW_PCT = 15;
+
+/** Claude reports what is used; the strip shows what is left. */
+export function percentLeft(usedPct: number | null): number | null {
+  return usedPct === null ? null : Math.round(100 - Math.max(0, Math.min(100, usedPct)));
 }
 
-function pctBarColor(pct: number | null, fallbackColor: string): string {
-  if (pct === null) return "rgba(255,255,255,0.2)";
-  if (pct >= 85) return "#ef4444";
-  return fallbackColor;
+function Arc({
+  radius,
+  pct,
+  color,
+}: {
+  readonly radius: number;
+  readonly pct: number | null;
+  readonly color: string;
+}) {
+  const length = 2 * Math.PI * radius;
+  const filled = Math.max(0, Math.min(100, pct ?? 0)) / 100;
+  return (
+    <>
+      <circle cx="10" cy="10" r={radius} stroke="currentColor" strokeOpacity="0.16" />
+      {filled > 0 ? (
+        <circle
+          cx="10"
+          cy="10"
+          r={radius}
+          stroke={color}
+          strokeDasharray={`${length * filled} ${length}`}
+          transform="rotate(-90 10 10)"
+        />
+      ) : null}
+    </>
+  );
 }
 
-function formatTooltip(account: ClaudeAccountUsage): string {
-  const name = account.label || account.id;
-  const plan = account.plan ? ` (${account.plan})` : "";
-  const s = account.sessionPct ?? "?";
-  const w = account.weeklyPct ?? "?";
-  const lines = [
-    `${name}${plan}`,
-    `5h session: ${s}% (resets ${formatResetTime(account.resetsAt)})`,
-    `Weekly: ${w}% (resets ${formatResetTime(account.weeklyResetsAt)})`,
-  ];
-  if (account.fetchError) {
-    lines.push(`Last error: ${account.fetchError}`);
-  }
-  lines.push("Click to refresh usage");
-  return lines.join("\n");
+/** Outer ring is what is left of the 5-hour session, inner ring of the week. */
+function UsageRings({ account, color }: { account: ClaudeAccountUsage; color: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" strokeWidth="2.2" aria-hidden className="size-5 shrink-0">
+      <Arc radius={8.4} pct={percentLeft(account.sessionPct)} color={color} />
+      <Arc radius={4.9} pct={percentLeft(account.weeklyPct)} color={color} />
+    </svg>
+  );
+}
+
+function leftLabel(usedPct: number | null): string {
+  const left = percentLeft(usedPct);
+  return left === null ? "unknown" : `${left}% left`;
 }
 
 export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimitsResponse }) {
@@ -51,9 +67,10 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
   const [refreshing, setRefreshing] = useState(false);
 
   const data = previewData ?? polled.data;
-  const accounts = data?.accounts ?? [];
+  const accounts = data?.accounts.slice(0, 3) ?? [];
+  if (accounts.length === 0) return null;
 
-  const handleRefresh = async () => {
+  const refresh = async () => {
     if (refreshing || previewData) return;
     setRefreshing(true);
     try {
@@ -63,97 +80,49 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
     }
   };
 
-  if (accounts.length === 0) {
-    return (
-      <button
-        type="button"
-        onClick={() => void handleRefresh()}
-        title="Local custom-ui bridge offline (127.0.0.1:47391). Click to retry."
-        data-custom-limits-strip="offline"
-        className="t3c-sidebar-card flex w-full cursor-pointer items-center justify-between rounded-[10px] px-2.5 py-1.5 text-[11px] text-neutral-400 transition-colors hover:border-white/15 hover:text-neutral-200"
-      >
-        <span>Claude limits</span>
-        <span className="inline-flex items-center gap-1.5 text-[10px] text-neutral-500">
-          {polled.offline ? "offline" : "syncing"}
-          <RefreshCwIcon className={refreshing ? "size-3 animate-spin" : "size-3"} />
-        </span>
-      </button>
-    );
-  }
-
   return (
-    <button
-      type="button"
-      onClick={() => void handleRefresh()}
-      data-custom-limits-strip="ready"
-      title={
-        data?.stale
-          ? "Claude usage data is older than 15m. Click to refresh."
-          : "Claude 5h (top) & 7d (bottom) usage. Click to refresh."
-      }
-      className="t3c-sidebar-card group/limits flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left transition-colors hover:border-white/16"
-    >
-      <div className="grid min-w-0 flex-1 grid-cols-3 gap-2.5">
-        {accounts.slice(0, 3).map((acc) => {
-          const meta = resolveAccountMetaFromLimitId(acc.id);
-          const sessionPct = acc.sessionPct ?? 0;
-          const weeklyPct = acc.weeklyPct ?? 0;
-          const isHigh =
-            (acc.sessionPct !== null && acc.sessionPct >= 85) ||
-            (acc.weeklyPct !== null && acc.weeklyPct >= 85);
-
-          return (
-            <div key={acc.id} title={formatTooltip(acc)} className="flex min-w-0 flex-col gap-1">
-              <div className="flex items-center justify-between gap-1 text-[10px] leading-none">
-                <span className="inline-flex items-center gap-1 font-medium text-neutral-300">
-                  <span
-                    className="size-[5px] shrink-0 rounded-full"
-                    style={{ backgroundColor: meta.color }}
-                  />
-                  <span>{meta.shortLabel}</span>
+    <div data-custom-limits-strip="ready" className="grid w-full grid-cols-3">
+      {accounts.map((account) => {
+        const meta = resolveAccountMeta(account.id);
+        const name = account.label || meta.label;
+        // The number is whichever limit is closer to running out.
+        const left = [account.sessionPct, account.weeklyPct]
+          .map(percentLeft)
+          .filter((pct) => pct !== null);
+        const tightest = left.length === 0 ? null : Math.min(...left);
+        const low = tightest !== null && tightest <= LOW_PCT;
+        return (
+          <Tip
+            key={account.id}
+            label={
+              <span className="flex flex-col tabular-nums">
+                <span className="font-medium">{name}</span>
+                <span>
+                  5h {leftLabel(account.sessionPct)}, resets {formatReset(account.resetsAt)}
                 </span>
-                <span
-                  className={
-                    isHigh
-                      ? "font-mono text-[10px] font-medium text-red-400 tabular-nums"
-                      : "font-mono text-[10px] text-neutral-400 tabular-nums"
-                  }
-                >
-                  {acc.sessionPct === null ? "--" : `${Math.round(sessionPct)}%`}
+                <span>
+                  Week {leftLabel(account.weeklyPct)}, resets {formatReset(account.weeklyResetsAt)}
                 </span>
-              </div>
-              <div className="flex flex-col gap-[2px]">
-                <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, sessionPct))}%`,
-                      backgroundColor: pctBarColor(acc.sessionPct, meta.color),
-                    }}
-                  />
-                </div>
-                <div className="h-[1.5px] w-full overflow-hidden rounded-full bg-white/[0.06]">
-                  <div
-                    className="h-full rounded-full opacity-75 transition-all duration-300"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, weeklyPct))}%`,
-                      backgroundColor: pctBarColor(acc.weeklyPct, meta.color),
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <RefreshCwIcon
-        aria-hidden
-        className={
-          refreshing
-            ? "size-3 shrink-0 animate-spin text-neutral-300"
-            : "size-3 shrink-0 text-neutral-500 transition-colors group-hover/limits:text-neutral-200"
-        }
-      />
-    </button>
+                {data?.stale ? <span>Over 15 minutes old. Click to refresh.</span> : null}
+              </span>
+            }
+          >
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              aria-label={`${name}: 5 hour ${leftLabel(account.sessionPct)}, week ${leftLabel(account.weeklyPct)}. Refresh.`}
+              className={cn(
+                "flex h-7 cursor-pointer items-center gap-1.5 rounded-md ps-1.5 text-xs text-muted-foreground tabular-nums transition-[color,background-color,opacity] hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                low && "text-foreground",
+                (refreshing || data?.stale) && "opacity-60",
+              )}
+            >
+              <UsageRings account={account} color={meta.color} />
+              {tightest === null ? "?" : `${tightest}%`}
+            </button>
+          </Tip>
+        );
+      })}
+    </div>
   );
 }

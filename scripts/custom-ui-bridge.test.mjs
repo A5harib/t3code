@@ -1,38 +1,41 @@
-import assert from "node:assert/strict";
-import test from "node:test";
+import * as NodeAssert from "node:assert/strict";
+import * as NodeTest from "node:test";
 import {
+  agentsFromTabs,
   computeNextLinkedInSlot,
+  countDaemonStarts,
   createBridgeServer,
   extractLatestSkipRateFromReviewMarkdown,
   isAllowedOrigin,
   parseCsv,
-  parseSurfAgentsOutput,
+  sortProfilesByUse,
+  surfErrorText,
 } from "./custom-ui-bridge.mjs";
 
-test("isAllowedOrigin accepts local T3 origins and rejects external origins", () => {
-  assert.equal(isAllowedOrigin(undefined), true);
-  assert.equal(isAllowedOrigin("t3code://app"), true);
-  assert.equal(isAllowedOrigin("t3code-dev://app"), true);
-  assert.equal(isAllowedOrigin("http://127.0.0.1:5733"), true);
-  assert.equal(isAllowedOrigin("http://localhost:5173"), true);
-  assert.equal(isAllowedOrigin("https://evil.example"), false);
-  assert.equal(isAllowedOrigin("http://192.168.1.50:3000"), false);
+NodeTest.test("isAllowedOrigin accepts local T3 origins and rejects external origins", () => {
+  NodeAssert.equal(isAllowedOrigin(undefined), true);
+  NodeAssert.equal(isAllowedOrigin("t3code://app"), true);
+  NodeAssert.equal(isAllowedOrigin("t3code-dev://app"), true);
+  NodeAssert.equal(isAllowedOrigin("http://127.0.0.1:5733"), true);
+  NodeAssert.equal(isAllowedOrigin("http://localhost:5173"), true);
+  NodeAssert.equal(isAllowedOrigin("https://evil.example"), false);
+  NodeAssert.equal(isAllowedOrigin("http://192.168.1.50:3000"), false);
 });
 
-test("parseCsv handles quoted fields with commas and escaped quotes", () => {
+NodeTest.test("parseCsv handles quoted fields with commas and escaped quotes", () => {
   const csv = [
     "date,slot,hook,aud",
     '2026-12-08,A,"In my code, deleting 1 ""blocked"" date removed 2.",client',
     "2026-12-08,B,I blocked my browser agent from approving itself.,hire",
   ].join("\n");
   const rows = parseCsv(csv);
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].hook, 'In my code, deleting 1 "blocked" date removed 2.');
-  assert.equal(rows[0].aud, "client");
-  assert.equal(rows[1].aud, "hire");
+  NodeAssert.equal(rows.length, 2);
+  NodeAssert.equal(rows[0].hook, 'In my code, deleting 1 "blocked" date removed 2.');
+  NodeAssert.equal(rows[0].aud, "client");
+  NodeAssert.equal(rows[1].aud, "hire");
 });
 
-test("computeNextLinkedInSlot picks oldest audience in active PKT slot", () => {
+NodeTest.test("computeNextLinkedInSlot picks oldest audience in active PKT slot", () => {
   const rows = [
     { date: "2026-12-08", slot: "A", aud: "store" },
     { date: "2026-12-08", slot: "A", aud: "client" },
@@ -40,18 +43,18 @@ test("computeNextLinkedInSlot picks oldest audience in active PKT slot", () => {
   ];
   // 15:00 PKT = 10:00 UTC -> Slot A (6:30p) rotating store|client|hire -> store is oldest among them
   const slotA = computeNextLinkedInSlot(rows, Date.parse("2026-12-09T10:00:00Z"));
-  assert.equal(slotA.slot, "A");
-  assert.equal(slotA.slotLabel, "6:30p");
-  assert.equal(slotA.nextAud, "store");
+  NodeAssert.equal(slotA.slot, "A");
+  NodeAssert.equal(slotA.slotLabel, "6:30p");
+  NodeAssert.equal(slotA.nextAud, "store");
 
   // 20:00 PKT = 15:00 UTC -> Slot B (11:00p) rotating founder|hire -> founder never posted
   const slotB = computeNextLinkedInSlot(rows, Date.parse("2026-12-09T15:00:00Z"));
-  assert.equal(slotB.slot, "B");
-  assert.equal(slotB.slotLabel, "11:00p");
-  assert.equal(slotB.nextAud, "founder");
+  NodeAssert.equal(slotB.slot, "B");
+  NodeAssert.equal(slotB.slotLabel, "11:00p");
+  NodeAssert.equal(slotB.nextAud, "founder");
 });
 
-test("extractLatestSkipRateFromReviewMarkdown reads Skip % table", () => {
+NodeTest.test("extractLatestSkipRateFromReviewMarkdown reads Skip % table", () => {
   const md = `
 ## Latest reel
 | Reach | Skip | Avg watch |
@@ -59,58 +62,83 @@ test("extractLatestSkipRateFromReviewMarkdown reads Skip % table", () => {
 | 6 | 83.3% | 10.9 s |
 `;
   const res = extractLatestSkipRateFromReviewMarkdown(md);
-  assert.deepEqual(res, { skipRate: 83.3, reel: null, reach: 6 });
+  NodeAssert.deepEqual(res, { skipRate: 83.3, reel: null, reach: 6 });
 });
 
-test("parseSurfAgentsOutput extracts running and idle agents", () => {
-  const out = [
-    "jobgroups  running (open, 4.2s)  3 tabs  https://www.google.com/search",
-    "scout  idle (12s ago)  1 tab  https://example.com",
-    "",
-    "domain cooldowns:",
-    "  google.com  5m left  captcha recaptcha",
+NodeTest.test("agentsFromTabs counts tabs per agent and skips unowned tabs", () => {
+  const tabs = {
+    "https://www.google.com/search": "jobs",
+    "https://example.com/a": "jobs",
+    "https://example.com/b": "scout",
+    "https://example.com/c": "",
+  };
+  NodeAssert.deepEqual(agentsFromTabs(tabs, "a5harib"), [
+    { id: "jobs", profile: "a5harib", tabCount: 2, url: "https://www.google.com/search" },
+    { id: "scout", profile: "a5harib", tabCount: 1, url: "https://example.com/b" },
+  ]);
+  NodeAssert.deepEqual(agentsFromTabs(null, "a5harib"), []);
+});
+
+NodeTest.test("profiles sort by launches, then by last use", () => {
+  const log = [
+    "[2026-12-14T15:09:31.746Z] surf daemon 3280 on 58541 (pipe)",
+    "[2026-12-14T15:13:57.774Z] hints: socket closed",
+    "[2026-12-14T15:24:45.590Z] surf daemon 27920 on 61446 (pipe)",
+    "[2026-12-14T15:47:31.653Z] idle for 10 min, shutting down",
   ].join("\n");
-  const list = parseSurfAgentsOutput(out, "a5harib");
-  assert.equal(list.length, 2);
-  assert.deepEqual(list[0], {
-    id: "jobgroups",
-    profile: "a5harib",
-    state: "running (open, 4.2s)",
-    tabCount: 3,
-    url: "https://www.google.com/search",
-    running: true,
-  });
-  assert.equal(list[1].running, false);
-  assert.equal(list[1].tabCount, 1);
+  NodeAssert.equal(countDaemonStarts(log), 2);
+  const sorted = sortProfilesByUse([
+    { name: "old", launches: 3, lastUsedAt: 1 },
+    { name: "never", launches: 0, lastUsedAt: null },
+    { name: "top", launches: 9, lastUsedAt: 5 },
+    { name: "recent", launches: 3, lastUsedAt: 8 },
+  ]);
+  NodeAssert.deepEqual(
+    sorted.map((p) => p.name),
+    ["top", "recent", "old", "never"],
+  );
 });
 
-test("bridge HTTP server serves health, limits, surf, linkedin, moxel, today and blocks bad origin", async () => {
-  const srv = createBridgeServer({ startedAt: 1234 });
-  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-  const addr = srv.address();
-  const base = `http://127.0.0.1:${addr.port}`;
+NodeTest.test("surfErrorText prefers what Surf printed", () => {
+  NodeAssert.equal(
+    surfErrorText({ message: "Command failed: surf", stderr: "busy\nmore" }),
+    "busy",
+  );
+  NodeAssert.equal(surfErrorText({ killed: true }), "Surf took too long to answer");
+});
 
-  try {
-    const h = await fetch(`${base}/health`, { headers: { Origin: "t3code://app" } });
-    assert.equal(h.status, 200);
-    assert.equal((await h.json()).ok, true);
+NodeTest.test(
+  "bridge HTTP server serves health, limits, surf, linkedin, moxel, today and blocks bad origin",
+  async () => {
+    const srv = createBridgeServer({ startedAt: 1234 });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const addr = srv.address();
+    const base = `http://127.0.0.1:${addr.port}`;
 
-    const bad = await fetch(`${base}/health`, { headers: { Origin: "https://attacker.example" } });
-    assert.equal(bad.status, 403);
+    try {
+      const h = await fetch(`${base}/health`, { headers: { Origin: "t3code://app" } });
+      NodeAssert.equal(h.status, 200);
+      NodeAssert.equal((await h.json()).ok, true);
 
-    for (const ep of [
-      "/api/limits",
-      "/api/surf/state",
-      "/api/projects/linkedin-quota",
-      "/api/projects/moxel-status",
-      "/api/today",
-    ]) {
-      const r = await fetch(`${base}${ep}`);
-      assert.equal(r.status, 200, `expected 200 for ${ep}`);
-      const json = await r.json();
-      assert.equal(typeof json, "object");
+      const bad = await fetch(`${base}/health`, {
+        headers: { Origin: "https://attacker.example" },
+      });
+      NodeAssert.equal(bad.status, 403);
+
+      for (const ep of [
+        "/api/limits",
+        "/api/surf/state",
+        "/api/projects/linkedin-quota",
+        "/api/projects/moxel-status",
+        "/api/today",
+      ]) {
+        const r = await fetch(`${base}${ep}`);
+        NodeAssert.equal(r.status, 200, `expected 200 for ${ep}`);
+        const json = await r.json();
+        NodeAssert.equal(typeof json, "object");
+      }
+    } finally {
+      await new Promise((r) => srv.close(r));
     }
-  } finally {
-    await new Promise((r) => srv.close(r));
-  }
-});
+  },
+);

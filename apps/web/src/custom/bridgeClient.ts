@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export const CUSTOM_BRIDGE_URL = "http://127.0.0.1:47391";
 
@@ -23,17 +23,22 @@ export interface ClaudeLimitsResponse {
 export interface SurfAgentInfo {
   readonly id: string;
   readonly profile: string;
-  readonly state: string;
   readonly tabCount: number;
   readonly url: string;
+}
+
+/** The bridge sends these most used first. */
+export interface SurfProfileInfo {
+  readonly name: string;
   readonly running: boolean;
+  readonly launches: number;
+  readonly lastUsedAt: number | null;
 }
 
 export interface SurfCooldownInfo {
   readonly profile: string;
   readonly domain: string;
   readonly until: number;
-  readonly remainingMs: number;
   readonly agent: string;
   readonly kind: string;
   readonly reason: string;
@@ -80,11 +85,8 @@ export interface SurfGateInfo {
 export interface SurfStateResponse {
   readonly available: boolean;
   readonly currentProfile: string;
-  readonly profiles: ReadonlyArray<string>;
-  readonly activeDaemonProfiles: ReadonlyArray<string>;
-  readonly daemonRunning: boolean;
+  readonly profiles: ReadonlyArray<SurfProfileInfo>;
   readonly agents: ReadonlyArray<SurfAgentInfo>;
-  readonly totalTabs: number;
   readonly cooldowns: ReadonlyArray<SurfCooldownInfo>;
   readonly viewers: ReadonlyArray<SurfViewerInfo>;
   readonly gates: ReadonlyArray<SurfGateInfo>;
@@ -132,9 +134,7 @@ export interface TodayDiskStatsResponse {
 
 export interface BridgeStoreSnapshot<T> {
   readonly data: T | null;
-  readonly loading: boolean;
   readonly offline: boolean;
-  readonly lastUpdatedAt: number | null;
 }
 
 interface PolledStore<T> {
@@ -144,121 +144,86 @@ interface PolledStore<T> {
   setData: (nextData: T) => void;
 }
 
-function createPolledStore<T>(path: string, intervalMs: number): PolledStore<T> {
-  let state: BridgeStoreSnapshot<T> = {
-    data: null,
-    loading: false,
-    offline: false,
-    lastUpdatedAt: null,
-  };
-  const listeners = new Set<() => void>();
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let inFlight: Promise<void> | null = null;
-  let visibilityBound = false;
+/** How long to wait before trying again while the bridge is not running. */
+const OFFLINE_RETRY_MS = 60_000;
 
-  const notify = () => {
-    for (const listener of listeners) {
-      listener();
+/**
+ * One poller per endpoint, shared by every component that reads it. It sleeps while the window is
+ * hidden, slows down while the bridge is off, and wakes React only when the answer changed.
+ */
+export function createPolledStore<T>(path: string, intervalMs: number): PolledStore<T> {
+  let state: BridgeStoreSnapshot<T> = { data: null, offline: false };
+  let lastBody: string | null = null;
+  const listeners = new Set<() => void>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let inFlight: Promise<void> | null = null;
+
+  const publish = (next: BridgeStoreSnapshot<T>) => {
+    state = next;
+    for (const listener of listeners) listener();
+  };
+
+  const load = async (): Promise<void> => {
+    try {
+      const res = await fetch(`${CUSTOM_BRIDGE_URL}${path}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.text();
+      if (body === lastBody && !state.offline) return;
+      const data = JSON.parse(body) as T;
+      lastBody = body;
+      publish({ data, offline: false });
+    } catch {
+      if (!state.offline) publish({ ...state, offline: true });
     }
   };
 
-  const fetchOnce = async (): Promise<void> => {
-    if (inFlight) return inFlight;
-    inFlight = (async () => {
-      try {
-        const res = await fetch(`${CUSTOM_BRIDGE_URL}${path}`, {
-          method: "GET",
-          cache: "no-store",
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const json = (await res.json()) as T;
-        state = {
-          data: json,
-          loading: false,
-          offline: false,
-          lastUpdatedAt: Date.now(),
-        };
-      } catch {
-        state = {
-          ...state,
-          loading: false,
-          offline: true,
-        };
-      } finally {
-        inFlight = null;
-        notify();
-      }
-    })();
+  const schedule = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    if (listeners.size === 0 || document.hidden) return;
+    const delay = state.offline ? Math.max(intervalMs, OFFLINE_RETRY_MS) : intervalMs;
+    timer = setTimeout(() => void refresh(), delay);
+  };
+
+  const refresh = (): Promise<void> => {
+    inFlight ??= load().finally(() => {
+      inFlight = null;
+      schedule();
+    });
     return inFlight;
   };
 
   const onVisibilityChange = () => {
-    if (typeof document !== "undefined" && !document.hidden && listeners.size > 0) {
-      void fetchOnce();
-    }
-  };
-
-  const startPolling = () => {
-    if (typeof window === "undefined") return;
-    if (!state.data && !inFlight) {
-      state = { ...state, loading: true };
-    }
-    void fetchOnce();
-    if (!timer) {
-      timer = setInterval(() => {
-        if (typeof document !== "undefined" && document.hidden) return;
-        void fetchOnce();
-      }, intervalMs);
-    }
-    if (!visibilityBound && typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisibilityChange);
-      visibilityBound = true;
-    }
-  };
-
-  const stopPolling = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
-    if (visibilityBound && typeof document !== "undefined") {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      visibilityBound = false;
-    }
+    if (document.hidden) schedule();
+    else void refresh();
   };
 
   return {
     subscribe: (listener) => {
-      const wasEmpty = listeners.size === 0;
       listeners.add(listener);
-      if (wasEmpty) {
-        startPolling();
+      if (listeners.size === 1) {
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        void refresh();
       }
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) {
-          stopPolling();
+          document.removeEventListener("visibilitychange", onVisibilityChange);
+          schedule();
         }
       };
     },
     getSnapshot: () => state,
-    refresh: () => fetchOnce(),
-    setData: (nextData) => {
-      state = {
-        data: nextData,
-        loading: false,
-        offline: false,
-        lastUpdatedAt: Date.now(),
-      };
-      notify();
+    refresh,
+    setData: (data) => {
+      lastBody = null;
+      publish({ data, offline: false });
     },
   };
 }
 
 const limitsStore = createPolledStore<ClaudeLimitsResponse>("/api/limits", 30_000);
-const surfStore = createPolledStore<SurfStateResponse>("/api/surf/state", 4_000);
+const surfStore = createPolledStore<SurfStateResponse>("/api/surf/state", 10_000);
 const linkedinStore = createPolledStore<LinkedInQuotaResponse>(
   "/api/projects/linkedin-quota",
   60_000,
@@ -266,34 +231,16 @@ const linkedinStore = createPolledStore<LinkedInQuotaResponse>(
 const moxelStore = createPolledStore<MoxelStatusResponse>("/api/projects/moxel-status", 60_000);
 const todayStore = createPolledStore<TodayDiskStatsResponse>("/api/today", 60_000);
 
-const EMPTY_SNAPSHOT: BridgeStoreSnapshot<never> = {
-  data: null,
-  loading: false,
-  offline: false,
-  lastUpdatedAt: null,
-};
+const EMPTY_SNAPSHOT: BridgeStoreSnapshot<never> = { data: null, offline: false };
+const getEmptySnapshot = () => EMPTY_SNAPSHOT;
+const subscribeToNothing = () => () => undefined;
 
-function usePolledStore<T>(
-  store: PolledStore<T>,
-  enabled = true,
-): BridgeStoreSnapshot<T> & { readonly refresh: () => Promise<void> } {
-  const snapshot = useSyncExternalStore(
-    enabled ? store.subscribe : () => () => undefined,
-    enabled ? store.getSnapshot : () => EMPTY_SNAPSHOT as BridgeStoreSnapshot<T>,
-    () => EMPTY_SNAPSHOT as BridgeStoreSnapshot<T>,
+function usePolledStore<T>(store: PolledStore<T>, enabled: boolean): BridgeStoreSnapshot<T> {
+  return useSyncExternalStore<BridgeStoreSnapshot<T>>(
+    enabled ? store.subscribe : subscribeToNothing,
+    enabled ? store.getSnapshot : getEmptySnapshot,
+    getEmptySnapshot,
   );
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Triggers initial HTTP fetch from external local bridge when enabled
-  useEffect(() => {
-    if (enabled && snapshot.data === null && !snapshot.loading) {
-      void store.refresh();
-    }
-  }, [enabled, snapshot.data, snapshot.loading, store]);
-
-  return {
-    ...snapshot,
-    refresh: store.refresh,
-  };
 }
 
 export function useClaudeLimits(enabled = true) {

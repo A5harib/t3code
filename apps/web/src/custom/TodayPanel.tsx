@@ -1,22 +1,32 @@
-import { ChevronDownIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
 import { useState } from "react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { useTodayDiskStats, type TodayDiskStatsResponse } from "./bridgeClient";
-import { useThreadShells } from "~/state/entities";
 
-export interface TodayThreadLike {
-  readonly environmentId: EnvironmentId;
-  readonly id: ThreadId;
-  readonly projectId?: ProjectId;
-  readonly title: string;
-  readonly updatedAt: string;
-  readonly createdAt?: string;
-}
+import { cn } from "~/lib/utils";
+import { useThreadShells } from "~/state/entities";
+import { useTodayDiskStats } from "./bridgeClient";
+import {
+  BriefcaseIcon,
+  CameraIcon,
+  CaretIcon,
+  MailIcon,
+  PenIcon,
+  ReelIcon,
+  ReplyIcon,
+  RunIcon,
+  SendIcon,
+  TargetIcon,
+  Tip,
+  UpvoteIcon,
+  type Icon,
+} from "./icons";
+import { formatSince } from "./timeLabels";
 
 export interface TodayJobDef {
   readonly id: string;
   readonly label: string;
+  readonly icon: Icon;
   readonly diskKey?: string;
   readonly pattern: RegExp;
   /** Prompt a fresh thread starts with when the job is launched from the panel. */
@@ -27,6 +37,7 @@ export const TODAY_JOBS: ReadonlyArray<TodayJobDef> = [
   {
     id: "reel",
     label: "Reel",
+    icon: ReelIcon,
     diskKey: "reel",
     pattern: /\breel\b|blinked|ig-reel|moxel.*reel/i,
     command: "/reel",
@@ -34,34 +45,51 @@ export const TODAY_JOBS: ReadonlyArray<TodayJobDef> = [
   {
     id: "replies",
     label: "Replies",
+    icon: ReplyIcon,
     diskKey: "replies",
     pattern: /\brepl(y|ies)\b|comment.*repl/i,
     command: "/x-replies",
   },
-  { id: "dms", label: "DMs", diskKey: "dms", pattern: /\bdms?\b|outreach|cold.?dm/i },
-  { id: "email", label: "Email", pattern: /\bemail\b|inbox|newsletter|gmail/i },
+  {
+    id: "dms",
+    label: "DMs",
+    icon: SendIcon,
+    diskKey: "dms",
+    pattern: /\bdms?\b|outreach|cold.?dm/i,
+  },
+  { id: "email", label: "Email", icon: MailIcon, pattern: /\bemail\b|inbox|newsletter|gmail/i },
   {
     id: "ig_comments",
     label: "IG comments",
+    icon: CameraIcon,
     pattern: /ig.?comment|instagram.?comment/i,
     command: "/ig-comments",
   },
-  { id: "reddit", label: "Reddit", pattern: /\breddit\b/i, command: "/reddit-comments" },
+  {
+    id: "reddit",
+    label: "Reddit",
+    icon: UpvoteIcon,
+    pattern: /\breddit\b/i,
+    command: "/reddit-comments",
+  },
   {
     id: "lead_hunt",
     label: "Lead hunt",
+    icon: TargetIcon,
     pattern: /lead.?hunt|prospect|\bleads?\b/i,
     command: "/lead-hunt",
   },
   {
     id: "linkedin_posts",
     label: "LinkedIn posts",
+    icon: PenIcon,
     diskKey: "linkedin_posts",
     pattern: /linkedin.?post|posts?\/log|slot\s*[ab]/i,
   },
   {
     id: "job_apps",
     label: "Job apps",
+    icon: BriefcaseIcon,
     diskKey: "job_apps",
     pattern: /job.?app|apply|indeed|upwork/i,
     command: "/indeed-apply",
@@ -80,33 +108,28 @@ function isTimestampPktToday(ts: number | string | null | undefined, todayPkt: s
   return pktTodayDateString(ms) === todayPkt;
 }
 
-function formatShortTime(ts: number | null): string | null {
-  if (!ts) return null;
-  return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
+/** Every thread update redraws the sidebar, so a title is matched against the jobs only once. */
+const jobsByTitle = new Map<string, ReadonlyArray<string>>();
 
-/** "3d", "5h", "never": how long a pending job has been left. */
-export function formatSince(ts: number | null, now = Date.now()): string {
-  if (!ts) return "never";
-  const mins = Math.max(0, Math.floor((now - ts) / 60_000));
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+function jobIdsForTitle(title: string): ReadonlyArray<string> {
+  let ids = jobsByTitle.get(title);
+  if (ids === undefined) {
+    if (jobsByTitle.size > 5_000) jobsByTitle.clear();
+    ids = TODAY_JOBS.filter((job) => job.pattern.test(title)).map((job) => job.id);
+    jobsByTitle.set(title, ids);
+  }
+  return ids;
 }
 
 const EXPANDED_KEY = "t3c.today.expanded";
 
-function readExpanded(fallback: boolean): boolean {
+function readExpanded(): boolean {
   try {
-    const v = window.localStorage.getItem(EXPANDED_KEY);
-    return v === null ? fallback : v === "1";
+    return window.localStorage.getItem(EXPANDED_KEY) === "1";
   } catch {
-    return fallback;
+    return false;
   }
 }
-
-type ThreadRow = TodayThreadLike | EnvironmentThreadShell;
 
 export interface TodayStartRequest {
   readonly job: TodayJobDef;
@@ -121,190 +144,153 @@ export interface TodayStartRequest {
 export function TodayPanel({
   onOpenThread,
   onStartJob,
-  previewDiskStats,
-  previewThreads,
-  initialExpanded = true,
 }: {
-  readonly onOpenThread?: (thread: {
+  readonly onOpenThread: (thread: {
     readonly environmentId: EnvironmentId;
     readonly id: ThreadId;
   }) => void;
-  readonly onStartJob?: (request: TodayStartRequest) => void;
-  readonly previewDiskStats?: TodayDiskStatsResponse;
-  readonly previewThreads?: ReadonlyArray<TodayThreadLike>;
-  readonly initialExpanded?: boolean;
+  readonly onStartJob: (request: TodayStartRequest) => void;
 }) {
-  const [expanded, setExpandedState] = useState(() => readExpanded(initialExpanded));
+  const [expanded, setExpandedState] = useState(readExpanded);
+  const threads = useThreadShells();
+  const disk = useTodayDiskStats().data;
+  const today = disk?.today ?? pktTodayDateString();
+
   const setExpanded = (next: boolean) => {
     setExpandedState(next);
     try {
       window.localStorage.setItem(EXPANDED_KEY, next ? "1" : "0");
     } catch {
-      // Storage can be unavailable; the toggle still works for this session.
+      // The toggle still works for this window.
     }
   };
-  const storeThreads = useThreadShells(previewThreads === undefined);
-  const disk = useTodayDiskStats(previewDiskStats === undefined);
 
-  const threads: ReadonlyArray<ThreadRow> = previewThreads ?? storeThreads;
-  const diskStats = previewDiskStats ?? disk.data;
-  const todayPkt = diskStats?.today ?? pktTodayDateString();
+  const latestByJob = new Map<string, { thread: EnvironmentThreadShell; at: number }>();
+  for (const thread of threads) {
+    for (const id of jobIdsForTitle(thread.title)) {
+      const at = Date.parse(thread.updatedAt);
+      if (at > (latestByJob.get(id)?.at ?? 0)) latestByJob.set(id, { thread, at });
+    }
+  }
 
   const items = TODAY_JOBS.map((job) => {
-    let latestThread: ThreadRow | null = null;
-    let latestThreadMs = 0;
-    for (const thread of threads) {
-      if (!job.pattern.test(thread.title)) continue;
-      const ms = Date.parse(thread.updatedAt);
-      if (Number.isFinite(ms) && ms > latestThreadMs) {
-        latestThread = thread;
-        latestThreadMs = ms;
-      }
-    }
-    const threadRanToday =
-      latestThread !== null && isTimestampPktToday(latestThread.updatedAt, todayPkt);
-    const diskInfo = job.diskKey ? diskStats?.jobs?.[job.diskKey] : undefined;
-    const diskRanToday = Boolean(
-      diskInfo && (diskInfo.countToday > 0 || isTimestampPktToday(diskInfo.lastAt, todayPkt)),
-    );
+    const latest = latestByJob.get(job.id);
+    const onDisk = job.diskKey ? disk?.jobs?.[job.diskKey] : undefined;
+    const lastAt = Math.max(latest?.at ?? 0, onDisk?.lastAt ?? 0) || null;
     return {
       job,
-      ran: threadRanToday || diskRanToday,
-      countToday: diskInfo?.countToday ?? (threadRanToday ? 1 : 0),
-      lastAt: Math.max(latestThreadMs, diskInfo?.lastAt ?? 0) || null,
-      latestThread,
+      thread: latest?.thread ?? null,
+      lastAt,
+      ran: (onDisk?.countToday ?? 0) > 0 || isTimestampPktToday(lastAt, today),
     };
   });
+  // What has waited longest comes first; what ran today drops to the end.
+  const byDue = [...items].sort(
+    (a, b) => Number(a.ran) - Number(b.ran) || (a.lastAt ?? 0) - (b.lastAt ?? 0),
+  );
+  const doneCount = items.filter((item) => item.ran).length;
 
-  // Pending work first, stalest at the top: that is the next thing to do.
-  const pending = items
-    .filter((i) => !i.ran)
-    .sort((a, b) => (a.lastAt ?? 0) - (b.lastAt ?? 0));
-  const done = items.filter((i) => i.ran);
-  const next = pending[0];
-  const pct = Math.round((done.length / items.length) * 100);
-
-  const openThread = (thread: ThreadRow | null) => {
-    if (thread && onOpenThread) onOpenThread({ environmentId: thread.environmentId, id: thread.id });
+  const open = (thread: EnvironmentThreadShell | null) => {
+    if (thread) onOpenThread({ environmentId: thread.environmentId, id: thread.id });
   };
-  const startJob = (item: (typeof items)[number]) => {
-    if (!item.job.command || !onStartJob) return;
+  const start = ({ job, thread }: (typeof items)[number]) => {
+    if (!job.command) return;
     onStartJob({
-      job: item.job,
-      command: item.job.command,
-      lastThread: item.latestThread
-        ? {
-            environmentId: item.latestThread.environmentId,
-            projectId: item.latestThread.projectId,
-          }
+      job,
+      command: job.command,
+      lastThread: thread
+        ? { environmentId: thread.environmentId, projectId: thread.projectId }
         : null,
     });
   };
 
   return (
-    <div data-custom-today-panel="true" className="t3c-sidebar-card mx-1.5 mb-2 rounded-[10px] text-xs">
-      <button
-        type="button"
-        onClick={() => setExpanded(!expanded)}
-        aria-expanded={expanded}
-        data-custom-today-toggle="true"
-        className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.04]"
-      >
-        <div className="flex min-w-0 items-center gap-1.5">
-          {expanded ? (
-            <ChevronDownIcon className="size-3 shrink-0 text-neutral-500" />
-          ) : (
-            <ChevronRightIcon className="size-3 shrink-0 text-neutral-500" />
-          )}
-          <span className="text-[11.5px] font-medium text-neutral-200">Today</span>
-          <span className="font-mono text-[10.5px] text-neutral-400 tabular-nums">
-            {done.length}/{items.length}
+    <div data-custom-today-panel="true" className="mb-1.5 flex flex-col">
+      <div className="flex h-7 items-center gap-0.5 px-1">
+        {expanded ? (
+          <span className="flex-1 ps-1 text-xs text-muted-foreground tabular-nums">
+            {doneCount} of {items.length} ran today
           </span>
-          {!expanded && next ? (
-            <span className="truncate text-[11px] text-neutral-500">
-              next: <span className="text-neutral-300">{next.job.label}</span>
-            </span>
-          ) : null}
-        </div>
-        <div className="h-[2.5px] w-11 shrink-0 overflow-hidden rounded-full bg-white/[0.09]">
-          <div
-            className="h-full rounded-full bg-neutral-200/85 transition-all duration-300"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </button>
-
-      {expanded ? (
-        <div className="border-t border-white/[0.06] px-1.5 py-1">
-          {pending.length === 0 ? (
-            <div className="px-1.5 py-1 text-[11px] text-neutral-400">Everything ran today.</div>
-          ) : (
-            pending.map((item) => {
-              const canStart = Boolean(item.job.command && onStartJob);
-              const canOpen = Boolean(item.latestThread && onOpenThread);
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center justify-between">
+            {items.map((item) => {
+              const label = `${item.job.label}: ${item.ran ? "ran today" : item.lastAt ? `last ran ${formatSince(item.lastAt)} ago` : "no runs yet"}`;
               return (
-                <div
-                  key={item.job.id}
-                  data-custom-today-pending={item.job.id}
-                  className="group flex items-center gap-2 rounded-[7px] px-1.5 py-[3px] text-[11px] hover:bg-white/[0.05]"
-                >
+                <Tip key={item.job.id} label={label} side="bottom">
                   <button
                     type="button"
-                    disabled={!canOpen}
-                    onClick={() => openThread(item.latestThread)}
-                    title={canOpen ? "Open the last run" : undefined}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left enabled:cursor-pointer disabled:cursor-default"
+                    aria-label={label}
+                    onClick={() =>
+                      item.ran || !item.job.command ? open(item.thread) : start(item)
+                    }
+                    className={cn(
+                      "inline-flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                      item.ran ? "text-muted-foreground/40" : "text-foreground",
+                    )}
                   >
-                    <span className="size-[5px] shrink-0 rounded-full border border-neutral-500" />
-                    <span data-custom-privacy-redact="true" className="truncate text-neutral-200">
-                      {item.job.label}
-                    </span>
-                    <span className="ml-auto shrink-0 font-mono text-[10px] text-neutral-500 tabular-nums">
-                      {formatSince(item.lastAt)}
-                    </span>
+                    <item.job.icon />
                   </button>
-                  {canStart ? (
-                    <button
-                      type="button"
-                      onClick={() => startJob(item)}
-                      title={`Start a thread with ${item.job.command}`}
-                      aria-label={`Run ${item.job.label}`}
-                      className="flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] text-neutral-500 transition-colors hover:bg-[#346BF1] hover:text-white"
-                    >
-                      <PlayIcon className="size-[9px] fill-current" />
-                    </button>
-                  ) : (
-                    <span className="size-[18px] shrink-0" />
-                  )}
-                </div>
+                </Tip>
               );
-            })
-          )}
+            })}
+          </div>
+        )}
+        <button
+          type="button"
+          data-custom-today-toggle="true"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Collapse today's jobs" : "Show today's jobs"}
+          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+        >
+          <CaretIcon className={cn(expanded && "rotate-180")} />
+        </button>
+      </div>
 
-          {done.length > 0 ? (
-            <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 border-t border-white/[0.05] px-1.5 pt-1.5 pb-0.5">
-              {done.map((item) => (
+      {expanded
+        ? byDue.map((item) => (
+            <div
+              key={item.job.id}
+              data-custom-today-job={item.job.id}
+              className={cn(
+                "flex h-7 items-center rounded-md transition-colors hover:bg-sidebar-row-hover",
+                item.ran ? "text-muted-foreground/60" : "text-foreground",
+              )}
+            >
+              <Tip
+                label={item.thread ? `Open "${item.thread.title}"` : "No thread yet"}
+                side="right"
+              >
                 <button
-                  key={item.job.id}
                   type="button"
-                  disabled={!item.latestThread || !onOpenThread}
-                  onClick={() => openThread(item.latestThread)}
-                  title={
-                    item.lastAt ? `Last ran ${formatShortTime(item.lastAt) ?? ""}` : undefined
-                  }
-                  className="flex items-center gap-1 text-[10.5px] text-neutral-500 enabled:cursor-pointer enabled:hover:text-neutral-200"
+                  disabled={item.thread === null}
+                  onClick={() => open(item.thread)}
+                  className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md ps-2 text-left text-sm enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                 >
-                  <span className="size-[4px] rounded-full bg-neutral-500" />
-                  <span data-custom-privacy-redact="true">{item.job.label}</span>
-                  {item.countToday > 1 ? (
-                    <span className="font-mono tabular-nums">{item.countToday}</span>
-                  ) : null}
+                  <item.job.icon className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{item.job.label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatSince(item.lastAt)}
+                  </span>
                 </button>
-              ))}
+              </Tip>
+              {item.job.command ? (
+                <Tip label={`Start ${item.job.command}`} side="right">
+                  <button
+                    type="button"
+                    onClick={() => start(item)}
+                    aria-label={`Start ${item.job.label}`}
+                    className="mx-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                  >
+                    <RunIcon className="size-3" />
+                  </button>
+                </Tip>
+              ) : (
+                <span className="mx-1 size-6 shrink-0" />
+              )}
             </div>
-          ) : null}
-        </div>
-      ) : null}
+          ))
+        : null}
     </div>
   );
 }

@@ -1046,6 +1046,22 @@ describe("native provider presentation in the v2 timeline", () => {
     item,
   });
 
+  it("hides MCP sign-in notices unless an agent asked for the sign-in", () => {
+    const notice = (id: string, requested: boolean): OrchestrationV2TurnItem => ({
+      ...base,
+      id: TurnItemId.make(id),
+      type: "system_notice",
+      message: "The plugin:design:figma MCP server needs a sign-in.",
+      mcpSignIn: { server: "plugin:design:figma", ...(requested ? { requested: true } : {}) },
+    });
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(notice("startup", false)), visible(notice("asked", true))],
+      optimisticMessages: [],
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.id).toContain("asked");
+  });
+
   it("keeps async answers in the question row, including incrementally appended replies", () => {
     const requestId = RuntimeRequestId.make("question");
     const question: OrchestrationV2TurnItem = {

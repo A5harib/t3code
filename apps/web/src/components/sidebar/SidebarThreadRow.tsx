@@ -118,12 +118,7 @@ import {
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 // [custom-ui]
-import {
-  AccountDot,
-  computeStallMinutes,
-  StallBadge,
-  useMinuteTick,
-} from "~/custom/SidebarThreadEnhancements";
+import { computeStallMinutes, StallBadge, useMinuteTick } from "~/custom/SidebarThreadEnhancements";
 import {
   ThreadLinkedIssueBadgeControl,
   ThreadPullRequestBadgeControl,
@@ -1841,8 +1836,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               tabIndex={0}
               data-sidebar-row={threadKey}
               data-sidebar-parent={props.navigationParent}
-              // [custom-ui]
-              data-custom-stalled={stallMinutes !== null ? "true" : undefined}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
               data-testid={
@@ -1892,8 +1885,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {outline ? projectFavicon : null}
-            {/* // [custom-ui] */}
-            <AccountDot providerInstanceId={modelInstanceId} />
             {draftIndicator}
             {title}
             {outline ? (
@@ -2119,8 +2110,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={accessibility.label}
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
-            // [custom-ui]
-            data-custom-stalled={stallMinutes !== null ? "true" : undefined}
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
             onClick={handleClick}
@@ -2156,8 +2145,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
             >
-              {/* // [custom-ui] */}
-              <AccountDot providerInstanceId={modelInstanceId} />
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* // [custom-ui] */}
@@ -2439,8 +2426,6 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             aria-current={accessibility.current}
             aria-describedby={`${props.resultId}-pr`}
             aria-label={accessibility.label}
-            // [custom-ui]
-            data-custom-stalled={stallMinutes !== null ? "true" : undefined}
             {...dragListeners}
             onMouseMove={props.onHighlight}
             // Focus stays in the search box, as for Enter. A focused result would lose focus as
@@ -2485,8 +2470,6 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         ) : null}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
-            {/* // [custom-ui] */}
-            <AccountDot providerInstanceId={modelInstanceId} />
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
               className={cn(

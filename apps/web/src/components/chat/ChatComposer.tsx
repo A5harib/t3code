@@ -236,7 +236,6 @@ import {
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
 import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
 // [custom-ui]
-import { resolveAccountMeta } from "~/custom/accountPalette";
 import { LinkTriageChips } from "~/custom/LinkTriageChips";
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
@@ -1184,10 +1183,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
-  // [custom-ui]
-  const customAccountMeta = resolveAccountMeta(
-    selectedInstanceId ?? activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
-  );
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
   const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
   const providerSetupInstanceId = noProviderAvailable
@@ -4568,8 +4563,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <div className="relative">
         <div
           data-chat-composer-main-surface="true"
-          // [custom-ui]
-          data-custom-account-tint={customAccountMeta?.key}
           className={composerMainSurfaceClassName(composerProviderState.composerFrameClassName)}
           ref={composerMainSurfaceRef}
           data-inline-resting-controls="true"

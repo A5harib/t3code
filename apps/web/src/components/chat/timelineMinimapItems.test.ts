@@ -6,8 +6,7 @@ import {
   toComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 
-import { deriveTimelineJumpRailItems, resolveTimelineMinimapPreview } from "./timelineMinimapItems";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { resolveTimelineMinimapPreview } from "./timelineMinimapItems";
 
 describe("resolveTimelineMinimapPreview", () => {
   it("previews a quote, a context chip and a file link in the user's message as their text", () => {
@@ -81,76 +80,5 @@ describe("resolveTimelineMinimapPreview", () => {
     expect(preview?.assistantText).toBe(
       "See app.ts and run vp test. Hello World (Document template)",
     );
-  });
-});
-
-describe("deriveTimelineJumpRailItems", () => {
-  it("classifies user prompts, media/html rows, and final assistant replies", () => {
-    const baseMsg = {
-      streaming: false,
-      runId: null,
-      createdAt: "2026-12-08T10:00:00Z",
-      updatedAt: "2026-12-08T10:00:00Z",
-    };
-    const rows = [
-      {
-        id: "r1",
-        kind: "message",
-        createdAt: "2026-12-08T10:00:00Z",
-        showAssistantMeta: false,
-        showAssistantCopyButton: false,
-        assistantCopyStreaming: false,
-        message: {
-          ...baseMsg,
-          id: MessageId.make("m1"),
-          role: "user",
-          text: "Inspect screenshot",
-        },
-      },
-      {
-        id: "r2",
-        kind: "html-render",
-        createdAt: "2026-12-08T10:00:05Z",
-        htmlRender: {
-          id: "h1",
-          title: "Preview card",
-        },
-      },
-      {
-        id: "r3",
-        kind: "message",
-        createdAt: "2026-12-08T10:00:10Z",
-        showAssistantMeta: false,
-        showAssistantCopyButton: false,
-        assistantCopyStreaming: false,
-        message: {
-          ...baseMsg,
-          id: MessageId.make("m2"),
-          role: "assistant",
-          text: "Intermediate tool note",
-        },
-      },
-      {
-        id: "r4",
-        kind: "message",
-        createdAt: "2026-12-08T10:00:20Z",
-        showAssistantMeta: true,
-        showAssistantCopyButton: true,
-        assistantCopyStreaming: false,
-        message: {
-          ...baseMsg,
-          id: MessageId.make("m3"),
-          role: "assistant",
-          text: "Done fixing the bug.",
-        },
-      },
-    ] as unknown as MessagesTimelineRow[];
-
-    const items = deriveTimelineJumpRailItems(rows);
-    expect(items.map((x) => `${x.kind}@${x.rowIndex}`)).toEqual([
-      "user@0",
-      "media@1",
-      "assistant_final@3",
-    ]);
   });
 });

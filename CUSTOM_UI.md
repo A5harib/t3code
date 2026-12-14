@@ -1,103 +1,70 @@
 # Custom UI for T3 Code Nightly
 
-Minimal, non-intrusive customization layer built on `v0.1.16-nightly.20261208.5927` with your `t3-lifted` theme and fluted-glass wallpaper bundled natively, paired with a zero-dependency local sidecar bridge (`scripts/custom-ui-bridge.mjs` on `127.0.0.1:47391`).
+A small layer on top of `v0.1.16-nightly.20261211.6068`. The code lives in `apps/web/src/custom/`, and the places that hook into upstream files are marked `[custom-ui]`. It sets no colors, so your theme stays as it is.
 
-All 14 enhancements plus the bundled `t3-lifted` theme live inside `apps/web/src/custom/` with minimal upstream integration hooks marked `// [custom-ui]`. Account colors match your `settings.json` (`Work #ff6f00`, `Personal #dc2626`, `Claudia #009c3d`).
+## Turn it on
 
-## Activation in T3 Code Nightly
+1. The bridge feeds the Surf, usage and job data. It starts with Windows through the `T3 custom UI bridge` shortcut in your Startup folder (`shell:startup`). To start it by hand: `wscript.exe "C:\Users\WorkHorizon\Desktop\html\t3code-custom\scripts\start-bridge.vbs"`
+2. In T3 Code, open **View > Use Custom Frontend...** and pick `C:\Users\WorkHorizon\.t3\custom-frontend`.
+3. Click **Trust and Use**.
 
-1. Ensure the sidecar bridge is running (auto-starts cleanly with `scripts/start-bridge.vbs`):
-   ```powershell
-   wscript.exe "C:\Users\WorkHorizon\Desktop\html\t3code-custom\scripts\start-bridge.vbs"
-   ```
-   Or manually in a terminal:
-   ```powershell
-   node "C:\Users\WorkHorizon\Desktop\html\t3code-custom\scripts\custom-ui-bridge.mjs"
-   ```
-2. Open T3 Code Nightly and select **View -> Use Custom Frontend...**.
-3. Pick `C:\Users\WorkHorizon\Desktop\html\t3code-custom\apps\web\dist`.
-4. To return to the built-in bundle at any time, use **View -> Reset Frontend**.
+**View > Restore Bundled Frontend** switches back to the stock UI.
 
-## Screenshots
+Pick the published folder, never `apps/web/dist`. A build empties `dist` while the app is reading it.
 
-### 1. Sidebar: Today Checklist, Account Dots, Stall Badges, Surf Pill & Limits Strip
+## What it adds
 
-![Sidebar limits, Surf footer pill, and Today checklist](docs/custom-ui-screenshots/01-sidebar-limits-surf-today.png)
+| Where              | What                                                              | File                                  |
+| ------------------ | ----------------------------------------------------------------- | ------------------------------------- |
+| Sidebar footer     | Open Surf button, with a profile menu sorted by most used         | `SurfFooterPill.tsx`                  |
+| Sidebar footer     | Claude usage ring per account, click to refresh                   | `LimitsStrip.tsx`                     |
+| Sidebar footer     | Hide project and thread names (`Alt+Shift+P`)                     | `privacyMode.ts`, `customUi.css`      |
+| Sidebar top        | Today's recurring jobs, with a run button on each                 | `TodayPanel.tsx`                      |
+| Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes | `SidebarThreadEnhancements.tsx`       |
+| Chat header        | LinkedIn quota and Moxel reel stats in their projects             | `ProjectHeaderTicker.tsx`             |
+| Chat header        | Child thread count, list and "sum up" button                      | `FanOutBoard.tsx`                     |
+| Above the composer | Surf live view and approval cards                                 | `SurfInlineDock.tsx`                  |
+| Composer           | Four quick prompts when the text has an X or GitHub link          | `LinkTriageChips.tsx`                 |
+| Chat               | Star drift background                                             | `StarDrift.tsx`, `starDriftEngine.ts` |
+| Chat               | "MCP server needs a sign-in" notices are hidden                   | `apps/web/src/session-logic.ts`       |
 
-### 2. Composer Account Border Tint, X/GitHub Triage Chips & Right-Edge Jump Rail
+A sign-in card still shows when you asked an agent to add that MCP server.
 
-![Composer border tint, triage chips, and right-edge jump rail](docs/custom-ui-screenshots/02-composer-tint-triage-and-rail.png)
+## Why the old version kept reloading
 
-### 3. Inline Surf Handoff Live-View & Approval Gates
+The desktop app watched the frontend folder and reloaded the window on any file event. On Windows, reading a file updates its last-access time, and that counts as an event. The first time a panel or dialog opened, the app read its file from disk and then reloaded itself. Every reload attached to all running agents again, which is where the CPU load came from. The agents themselves kept running.
 
-![Surf inline live-view iframe and confirm/human approval gate cards](docs/custom-ui-screenshots/03-surf-inline-handoff-and-gate.png)
+T3 Code fixed the watcher in nightly `20261209.5980` ([issue 51824](https://github.com/pingdotgg/t3code/issues/51824)). Don't use a custom frontend on an older build.
 
-### 4. Project Header Tickers (`ashariblinkedin` & `five-times`) & Fan-Out Board
+The old bridge added to the load. It started `surf agents` for each profile every few seconds. It now reads Surf's files directly and starts no processes while polling.
 
-![Project header quota ticker, Moxel skip-rate pill, and Fan-out board](docs/custom-ui-screenshots/04-project-tickers-and-fanout.png)
-
-### 5. Privacy Mode (`Alt+Shift+P`)
-
-![Privacy mode blurring thread and project names while keeping status dots visible](docs/custom-ui-screenshots/05-privacy-mode-toggle.png)
-
-## Implemented Features (14)
-
-1. **Multi-Account Claude Limits Strip (`LimitsStrip.tsx`)**
-   Compact 3-column footer strip (`Work`, `Personal`, `Claudia`) showing 5-hour and weekly progress bars with reset countdown tooltips, red warning highlighting at `>= 85%`, and click-to-refresh (`~/.claude/claude-usage-refresh.flag`).
-2. **Fan-Out Lanes Board (`FanOutBoard.tsx`)**
-   Displays a compact `N lanes` pill in `ChatHeader` whenever an active thread has child lanes, toggling an inline card grid below the header with status, model, click-to-open, and a **Collect results** button that prepares a synthesis prompt referencing every child thread.
-3. **Stall Indicator on Running Threads (`SidebarThreadEnhancements.tsx`)**
-   Highlights any actively running thread quiet for 5+ minutes with an amber border wash (`data-custom-stalled="true"`) and a `quiet Xm` pill.
-4. **Today Daily Runs Checklist (`TodayPanel.tsx`)**
-   Collapsible sidebar checklist (`Today · X/9 ran`) tracking the 9 recurring workflows (`Reel`, `Replies`, `DMs`, `Email`, `IG comments`, `Reddit`, `Lead hunt`, `LinkedIn posts`, `Job apps`) by merging live thread state with `/api/today`.
-5. **Account Colored Dots (`AccountDot`)**
-   7px provider/account dot on every thread row (`Work`, `Personal`, `Claudia`, `Gemini`, `OpenCode`) that stays visible even while Privacy Mode is enabled.
-6. **Privacy Mode Hotkey & Footer Toggle (`privacyMode.ts`, `customUi.css`)**
-   Toggled via `Alt+Shift+P` or the footer `Priv`/`Blur` button (`localStorage` key `t3-custom-privacy`, default `off`). Overrides `t3-lifted` theme hide rules when `off` and blurs project/thread titles until hover when `on`.
-7. **X & GitHub Link Triage Chips (`LinkTriageChips.tsx`)**
-   Reveals 4 one-click prompt actions (`Useful for which project?`, `Safety check`, `Extract repos`, `Turn into skill`) above the editor whenever the composer contains an `x.com/`, `twitter.com/`, or `github.com/` URL.
-8. **Inline Surf Live-View Dock (`SurfInlineDock.tsx`)**
-   Renders a collapsible embedded live browser view (`<iframe>`) above the composer whenever Surf writes a reachable handoff `viewer.json`.
-9. **Inline Surf Approval Gate Cards (`SurfInlineDock.tsx`)**
-   Surfaces pending Surf `confirm` and `human` approval gates inline with preview image, target selector/text, redacted form summary, live TTL countdown, PIN input + detected approval link for `human` gates, and one-click Approve / Reject.
-10. **Surf Status Pill & Popover (`SurfFooterPill.tsx`)**
-    Shows active Surf profile, tab count, and soonest domain cooldown in the sidebar footer, opening a popover with `Show`, `Hide`, `Sync`, profile switcher, active agents (`Kill`), and cooldowns without starting headless Chrome while polling.
-11. **Composer Border Account Tint (`customUi.css`, `ChatComposer.tsx`)**
-    Subtly tints the composer border and focus glow per active account (`data-custom-account-tint`) without cluttering the composer bar with extra model-switch pills.
-12. **Right-Edge Timeline Jump Rail (`TimelineJumpRail.tsx`, `timelineMinimapItems.ts`)**
-    Color-coded scrollbar jump rail marking user prompts (blue), media/HTML previews/images (amber), and final assistant replies (emerald) with hover preview tooltips and bucketing for long threads.
-13. **`ashariblinkedin` Quota Ticker (`ProjectHeaderTicker.tsx`)**
-    One-line header ticker for `ashariblinkedin` workspaces (`Posts X/3 · Connects X/14 · Comments X/20 · Next: ...`) plus followers and 7-day impressions on hover.
-14. **`five-times` / Moxel Skip-Rate & Safety Pill (`ProjectHeaderTicker.tsx`)**
-    Displays the latest IG reel skip rate (green `< 40%`, red `>= 40%`), website clicks, active `IG comment lock` warning pill, and manual reel stats refresh button for `five-times` workspaces.
-
-## Bridge Endpoints (`127.0.0.1:47391`)
-
-`scripts/custom-ui-bridge.mjs` uses zero third-party dependencies, binds only to `127.0.0.1:47391`, restricts CORS to loopback and `t3code://app`, and records its PID at `~/.t3/custom-ui-bridge.pid`:
-
-- `GET /health`
-- `GET /api/limits` and `POST /api/limits/refresh`
-- `GET /api/surf/state`, `GET /api/surf/gate-image`, and `POST /api/surf/action`
-- `GET /api/projects/linkedin-quota`
-- `GET /api/projects/moxel-status` and `POST /api/projects/moxel-refresh`
-- `GET /api/today`
-
-## Rebuilding & Rebasing Upstream Nightlies
-
-Fetch upstream tags and rebase `custom-ui` cleanly onto a newer release:
+## Change it and publish
 
 ```powershell
 Set-Location "C:\Users\WorkHorizon\Desktop\html\t3code-custom"
-git fetch upstream --tags
-git rebase <new-upstream-tag>
+node scripts/publish-custom-ui.mjs
 ```
 
-Rebuild the static frontend bundle afterward (making sure `VITE_HTTP_URL` and `VITE_WS_URL` stay unset):
+This builds, then copies the result into `~/.t3/custom-frontend`. `index.html` goes last and old files stay for 7 days, so an open window never loses a file it still needs. Use `--skip-build` to publish the existing `dist`, or `--to <folder>` to publish somewhere else.
+
+## After a T3 Code update
+
+The frontend and the app should come from the same nightly. The publish script warns when they differ. Rebase onto the tag of the installed version, then publish:
 
 ```powershell
-. "C:\Users\WorkHorizon\AppData\Roaming\vite-plus\env.ps1"
-Remove-Item Env:VITE_HTTP_URL -ErrorAction SilentlyContinue
-Remove-Item Env:VITE_WS_URL -ErrorAction SilentlyContinue
-Set-Location "C:\Users\WorkHorizon\Desktop\html\t3code-custom\apps\web"
-vp build
+git fetch upstream --tags
+git rebase <installed-version-tag>
+node scripts/publish-custom-ui.mjs
+```
+
+## Bridge
+
+`scripts/custom-ui-bridge.mjs` has no dependencies. It listens on `127.0.0.1:47391` only, accepts requests from loopback pages and `t3code://app`, and writes its PID to `~/.t3/custom-ui-bridge.pid`.
+
+## Checks
+
+```powershell
+node --test scripts/custom-ui-bridge.test.mjs scripts/publish-custom-ui.test.mjs
+Set-Location apps/web
+vp test run --project unit src/custom src/session-logic.test.ts
 ```

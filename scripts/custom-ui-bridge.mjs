@@ -2,30 +2,30 @@
 // Localhost-only sidecar bridge (127.0.0.1:47391) for the T3 Code custom UI.
 // Zero external dependencies; reads existing local files & invokes surf/node only on user action.
 
-import fs from "node:fs";
-import http from "node:http";
-import net from "node:net";
-import os from "node:os";
-import path from "node:path";
-import crypto from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import * as NodeFS from "node:fs";
+import * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeCrypto from "node:crypto";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeUtil from "node:util";
+import * as NodeURL from "node:url";
 
-const execFileAsync = promisify(execFile);
+const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
 
 export const BRIDGE_HOST = "127.0.0.1";
 export const BRIDGE_PORT = 47391;
 
-const HOME = os.homedir();
+const HOME = NodeOS.homedir();
 const PATHS = {
-  pidFile: path.join(HOME, ".t3", "custom-ui-bridge.pid"),
-  claudeLive: path.join(HOME, ".claude", "claude-usage-live.json"),
-  claudeRefreshFlag: path.join(HOME, ".claude", "claude-usage-refresh.flag"),
-  surfExe: path.join(HOME, ".local", "bin", "surf.EXE"),
+  pidFile: NodePath.join(HOME, ".t3", "custom-ui-bridge.pid"),
+  claudeLive: NodePath.join(HOME, ".claude", "claude-usage-live.json"),
+  claudeRefreshFlag: NodePath.join(HOME, ".claude", "claude-usage-refresh.flag"),
+  surfExe: NodePath.join(HOME, ".local", "bin", "surf.EXE"),
   surfHomes: [
     process.env.SURF_HOME || null,
-    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "surf") : null,
+    process.env.LOCALAPPDATA ? NodePath.join(process.env.LOCALAPPDATA, "surf") : null,
     "C:\\Users\\WorkHorizon\\Desktop\\html\\cli\\home",
   ].filter(Boolean),
   linkedinRoot: "C:\\Users\\WorkHorizon\\Desktop\\ashariblinkedin",
@@ -197,7 +197,7 @@ export function extractLatestSkipRateFromReviewMarkdown(mdText) {
 
 function safeReadJson(filePath) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return JSON.parse(NodeFS.readFileSync(filePath, "utf8"));
   } catch {
     return null;
   }
@@ -205,7 +205,7 @@ function safeReadJson(filePath) {
 
 function safeStat(filePath) {
   try {
-    return fs.statSync(filePath);
+    return NodeFS.statSync(filePath);
   } catch {
     return null;
   }
@@ -236,7 +236,10 @@ function probeLoopbackPort(origin, timeoutMs = 250) {
     } catch {
       return resolve(false);
     }
-    const socket = net.createConnection({ host: host === "localhost" ? "127.0.0.1" : host, port });
+    const socket = NodeNet.createConnection({
+      host: host === "localhost" ? "127.0.0.1" : host,
+      port,
+    });
     const done = (ok) => {
       socket.removeAllListeners();
       try {
@@ -255,10 +258,10 @@ function existingSurfHomes() {
   const seen = new Set();
   const list = [];
   for (const candidate of PATHS.surfHomes) {
-    const resolved = path.resolve(candidate);
+    const resolved = NodePath.resolve(candidate);
     if (seen.has(resolved)) continue;
     seen.add(resolved);
-    if (fs.existsSync(resolved)) list.push(resolved);
+    if (NodeFS.existsSync(resolved)) list.push(resolved);
   }
   return list;
 }
@@ -273,73 +276,83 @@ function listSurfProfileDirs() {
       seenProfiles.add("default");
       entries.push({ name: "default", base, dir: base });
     }
-    const profilesDir = path.join(base, "profiles");
+    const profilesDir = NodePath.join(base, "profiles");
     try {
-      const dirs = fs.readdirSync(profilesDir, { withFileTypes: true });
+      const dirs = NodeFS.readdirSync(profilesDir, { withFileTypes: true });
       for (const d of dirs) {
         if (!d.isDirectory() || !NAME_RE.test(d.name)) continue;
-        const key = `${base}::${d.name}`;
-        if (seenProfiles.has(key)) continue;
-        seenProfiles.add(key);
-        entries.push({ name: d.name, base, dir: path.join(profilesDir, d.name) });
+        if (seenProfiles.has(d.name)) continue;
+        seenProfiles.add(d.name);
+        entries.push({ name: d.name, base, dir: NodePath.join(profilesDir, d.name) });
       }
     } catch {}
   }
   return entries;
 }
 
-const agentsCache = new Map(); // dir -> { at, lines }
+// Profile files are polled, so a parse is reused until the file changes.
+const jsonCache = new Map(); // path -> { key, value }
 
-async function querySurfAgentsIfRunning(profileEntry) {
-  const daemonState = safeReadJson(path.join(profileEntry.dir, "daemon.json"));
-  if (!daemonState || !pidAlive(daemonState.pid)) {
-    return { running: false, agents: [] };
+function readJsonCached(filePath) {
+  const stat = safeStat(filePath);
+  if (!stat) {
+    jsonCache.delete(filePath);
+    return null;
   }
-  const cached = agentsCache.get(profileEntry.dir);
-  if (cached && Date.now() - cached.at < 4500) {
-    return { running: true, agents: cached.agents };
-  }
-  if (!fs.existsSync(PATHS.surfExe)) {
-    return { running: true, agents: [] };
-  }
-  try {
-    const args = [];
-    if (profileEntry.name !== "default") {
-      args.push("--profile", profileEntry.name);
-    }
-    args.push("agents");
-    const { stdout } = await execFileAsync(PATHS.surfExe, args, {
-      timeout: 3000,
-      windowsHide: true,
-      env: { ...process.env, SURF_HOME: profileEntry.base, SURF_PROFILE: "", SURF_SESSION: "" },
-    });
-    const parsed = parseSurfAgentsOutput(stdout, profileEntry.name);
-    agentsCache.set(profileEntry.dir, { at: Date.now(), agents: parsed });
-    return { running: true, agents: parsed };
-  } catch {
-    return { running: true, agents: cached?.agents || [] };
-  }
+  const key = `${stat.mtimeMs}:${stat.size}`;
+  const cached = jsonCache.get(filePath);
+  if (cached?.key === key) return cached.value;
+  const value = safeReadJson(filePath);
+  jsonCache.set(filePath, { key, value });
+  return value;
 }
 
-export function parseSurfAgentsOutput(stdout, profile = "default") {
-  const lines = String(stdout || "").split(/\r?\n/);
-  const agents = [];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || line === "no active agents") continue;
-    if (line === "domain cooldowns:" || raw.startsWith("  ")) break;
-    // Format from cli/src/commands/agents-cmd.js:
-    // `${label}  ${state}  ${tabs}${urlSample}`
-    const parts = line.split(/\s{2,}/);
-    if (parts.length < 3) continue;
-    const id = parts[0];
-    const state = parts[1];
-    const tabMatch = parts[2].match(/(\d+)\s+tab/);
-    const tabCount = tabMatch ? Number.parseInt(tabMatch[1], 10) : 0;
-    const url = parts[3] || "";
-    agents.push({ id, profile, state, tabCount, url, running: state.startsWith("running") });
+// Reads the tab owners Surf saves to disk. Never poll `surf agents` here: each call starts a
+// process and resets the daemon's idle timer, so hidden Chromes would never shut down.
+export function agentsFromTabs(tabs, profile) {
+  const byId = new Map();
+  for (const [url, id] of Object.entries(tabs || {})) {
+    if (typeof id !== "string" || !id) continue;
+    const agent = byId.get(id);
+    if (agent) agent.tabCount += 1;
+    else byId.set(id, { id, profile, tabCount: 1, url });
   }
-  return agents;
+  return [...byId.values()];
+}
+
+const DAEMON_START_RE = /^\[[^\]]+\] surf daemon \d+ on /gm;
+
+export function countDaemonStarts(logText) {
+  return (String(logText || "").match(DAEMON_START_RE) ?? []).length;
+}
+
+const usageCache = new Map(); // daemon.log path -> { key, launches }
+
+/** How often a profile's browser was started, and when it was last in use. */
+function readProfileUsage(dir) {
+  const logPath = NodePath.join(dir, "daemon.log");
+  const stat = safeStat(logPath);
+  if (!stat) return { launches: 0, lastUsedAt: null };
+  const key = `${stat.mtimeMs}:${stat.size}`;
+  let cached = usageCache.get(logPath);
+  if (cached?.key !== key) {
+    let text = "";
+    try {
+      text = NodeFS.readFileSync(logPath, "utf8");
+    } catch {}
+    cached = { key, launches: countDaemonStarts(text) };
+    usageCache.set(logPath, cached);
+  }
+  return { launches: cached.launches, lastUsedAt: Math.round(stat.mtimeMs) };
+}
+
+export function sortProfilesByUse(profiles) {
+  return [...profiles].sort(
+    (a, b) =>
+      b.launches - a.launches ||
+      (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0) ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 function readClaudeLimits() {
@@ -357,7 +370,7 @@ async function readSurfState() {
   let currentProfile = "default";
   for (const base of bases) {
     try {
-      const cur = fs.readFileSync(path.join(base, "current"), "utf8").trim();
+      const cur = NodeFS.readFileSync(NodePath.join(base, "current"), "utf8").trim();
       if (cur && NAME_RE.test(cur)) {
         currentProfile = cur;
         break;
@@ -365,17 +378,16 @@ async function readSurfState() {
     } catch {}
   }
 
-  const profiles = Array.from(new Set(entries.map((e) => e.name)));
+  const profiles = [];
   const viewers = [];
   const gates = [];
   const cooldowns = [];
   const agents = [];
-  const activeDaemonProfiles = [];
   const now = Date.now();
 
   for (const entry of entries) {
     // 1. viewer.json
-    const v = safeReadJson(path.join(entry.dir, "viewer.json"));
+    const v = readJsonCached(NodePath.join(entry.dir, "viewer.json"));
     if (v && typeof v.url === "string" && typeof v.origin === "string") {
       const live = await probeLoopbackPort(v.origin);
       if (live) {
@@ -392,7 +404,7 @@ async function readSurfState() {
     }
 
     // 2. approvals.json
-    const appr = safeReadJson(path.join(entry.dir, "approvals.json"));
+    const appr = readJsonCached(NodePath.join(entry.dir, "approvals.json"));
     if (appr && appr.gates && typeof appr.gates === "object") {
       for (const g of Object.values(appr.gates)) {
         if (!g || g.status !== "pending" || !(g.expiresAt > now)) continue;
@@ -411,13 +423,13 @@ async function readSurfState() {
           agent: g.agent || "",
           createdAt: g.createdAt || now,
           expiresAt: g.expiresAt,
-          hasPreview: Boolean(g.shotPath && fs.existsSync(g.shotPath)),
+          hasPreview: Boolean(g.shotPath && NodeFS.existsSync(g.shotPath)),
         });
       }
     }
 
     // 3. ledger.json cooldowns
-    const ledger = safeReadJson(path.join(entry.dir, "ledger.json"));
+    const ledger = readJsonCached(NodePath.join(entry.dir, "ledger.json"));
     if (ledger && ledger.domains && typeof ledger.domains === "object") {
       for (const [domain, info] of Object.entries(ledger.domains)) {
         const c = info?.cooldown;
@@ -426,7 +438,6 @@ async function readSurfState() {
           profile: entry.name,
           domain,
           until: c.until,
-          remainingMs: c.until - now,
           agent: c.agent || "",
           kind: c.kind || "",
           reason: c.reason || "",
@@ -434,23 +445,21 @@ async function readSurfState() {
       }
     }
 
-    // 4. live agents (only if daemon PID is actually alive)
-    const ag = await querySurfAgentsIfRunning(entry);
-    if (ag.running) {
-      activeDaemonProfiles.push(entry.name);
-      agents.push(...ag.agents);
+    // 4. usage and agents
+    const running = pidAlive(readJsonCached(NodePath.join(entry.dir, "daemon.json"))?.pid);
+    if (running) {
+      agents.push(
+        ...agentsFromTabs(readJsonCached(NodePath.join(entry.dir, "agent-tabs.json")), entry.name),
+      );
     }
+    profiles.push({ name: entry.name, running, ...readProfileUsage(entry.dir) });
   }
 
-  const totalTabs = agents.reduce((sum, a) => sum + (a.tabCount || 0), 0);
   return {
-    available: fs.existsSync(PATHS.surfExe),
+    available: NodeFS.existsSync(PATHS.surfExe),
     currentProfile,
-    profiles,
-    activeDaemonProfiles,
-    daemonRunning: activeDaemonProfiles.length > 0,
+    profiles: sortProfilesByUse(profiles),
     agents,
-    totalTabs,
     cooldowns,
     viewers,
     gates,
@@ -461,21 +470,21 @@ function findGateShotPath(profile, gateId) {
   if (!GATE_ID_RE.test(gateId)) return null;
   const entries = listSurfProfileDirs().filter((e) => e.name === profile);
   for (const entry of entries) {
-    const appr = safeReadJson(path.join(entry.dir, "approvals.json"));
+    const appr = safeReadJson(NodePath.join(entry.dir, "approvals.json"));
     const gate = appr?.gates?.[gateId];
     if (!gate?.shotPath) continue;
-    const resolvedShot = path.resolve(gate.shotPath);
-    const resolvedBase = path.resolve(entry.base) + path.sep;
+    const resolvedShot = NodePath.resolve(gate.shotPath);
+    const resolvedBase = NodePath.resolve(entry.base) + NodePath.sep;
     if (!resolvedShot.startsWith(resolvedBase)) continue;
-    if (fs.existsSync(resolvedShot)) return resolvedShot;
+    if (NodeFS.existsSync(resolvedShot)) return resolvedShot;
   }
   return null;
 }
 
 function readLinkedInQuota() {
-  const actionsPath = path.join(PATHS.linkedinRoot, "tools", "data", "actions.jsonl");
-  const logPath = path.join(PATHS.linkedinRoot, "posts", "log.csv");
-  const statsPath = path.join(PATHS.linkedinRoot, "tools", "data", "stats.csv");
+  const actionsPath = NodePath.join(PATHS.linkedinRoot, "tools", "data", "actions.jsonl");
+  const logPath = NodePath.join(PATHS.linkedinRoot, "posts", "log.csv");
+  const statsPath = NodePath.join(PATHS.linkedinRoot, "tools", "data", "stats.csv");
 
   const now = Date.now();
   const cutoff = now - 24 * 60 * 60 * 1000;
@@ -486,7 +495,7 @@ function readLinkedInQuota() {
   let lastActionAt = null;
 
   try {
-    const lines = fs.readFileSync(actionsPath, "utf8").split(/\r?\n/);
+    const lines = NodeFS.readFileSync(actionsPath, "utf8").split(/\r?\n/);
     for (const line of lines) {
       if (!line.trim()) continue;
       try {
@@ -506,7 +515,7 @@ function readLinkedInQuota() {
 
   let logRows = [];
   try {
-    logRows = parseCsv(fs.readFileSync(logPath, "utf8"));
+    logRows = parseCsv(NodeFS.readFileSync(logPath, "utf8"));
   } catch {}
   const next = computeNextLinkedInSlot(logRows, now);
 
@@ -514,7 +523,7 @@ function readLinkedInQuota() {
   let impressions7d = null;
   let profileViewers90d = null;
   try {
-    const statRows = parseCsv(fs.readFileSync(statsPath, "utf8"));
+    const statRows = parseCsv(NodeFS.readFileSync(statsPath, "utf8"));
     for (let i = statRows.length - 1; i >= 0; i -= 1) {
       const r = statRows[i];
       if (r.followers) {
@@ -545,17 +554,17 @@ function readLinkedInQuota() {
 }
 
 function readMoxelStatus() {
-  const dailyPath = path.join(PATHS.moxelRoot, "social", "ig-comments", "daily-stats.csv");
-  const latestJsonPath = path.join(PATHS.moxelRoot, "social", "reel-stats-latest.json");
-  const lockPath = path.join(PATHS.moxelRoot, ".claude", "memory", "ig-spam-restriction.md");
-  const socialDir = path.join(PATHS.moxelRoot, "social");
+  const dailyPath = NodePath.join(PATHS.moxelRoot, "social", "ig-comments", "daily-stats.csv");
+  const latestJsonPath = NodePath.join(PATHS.moxelRoot, "social", "reel-stats-latest.json");
+  const lockPath = NodePath.join(PATHS.moxelRoot, ".claude", "memory", "ig-spam-restriction.md");
+  const socialDir = NodePath.join(PATHS.moxelRoot, "social");
 
   let latestClicks = null;
   let latestClicksDate = null;
   let latestReach = null;
   let followers = null;
   try {
-    const rows = parseCsv(fs.readFileSync(dailyPath, "utf8"));
+    const rows = parseCsv(NodeFS.readFileSync(dailyPath, "utf8"));
     for (let i = rows.length - 1; i >= 0; i -= 1) {
       const r = rows[i];
       if (followers === null && r.followers) followers = Number.parseInt(r.followers, 10);
@@ -588,13 +597,12 @@ function readMoxelStatus() {
 
   if (skipRate === null) {
     try {
-      const reviews = fs
-        .readdirSync(socialDir)
+      const reviews = NodeFS.readdirSync(socialDir)
         .filter((f) => /^review-.*\.md$/i.test(f))
         .sort();
       for (let i = reviews.length - 1; i >= 0; i -= 1) {
         const parsed = extractLatestSkipRateFromReviewMarkdown(
-          fs.readFileSync(path.join(socialDir, reviews[i]), "utf8"),
+          NodeFS.readFileSync(NodePath.join(socialDir, reviews[i]), "utf8"),
         );
         if (parsed) {
           skipRate = parsed.skipRate;
@@ -609,7 +617,7 @@ function readMoxelStatus() {
 
   let igCommentLocked = false;
   try {
-    const lockText = fs.readFileSync(lockPath, "utf8");
+    const lockText = NodeFS.readFileSync(lockPath, "utf8");
     igCommentLocked =
       /all comment sprees paused|run no ig-comments spree|Comment sprees still wait/i.test(
         lockText,
@@ -639,9 +647,9 @@ function newestDirActivityMs(dirPath, filterRe) {
   let todayCount = 0;
   const today = pktDateString();
   try {
-    for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    for (const entry of NodeFS.readdirSync(dirPath, { withFileTypes: true })) {
       if (filterRe && !filterRe.test(entry.name)) continue;
-      const st = safeStat(path.join(dirPath, entry.name));
+      const st = safeStat(NodePath.join(dirPath, entry.name));
       if (!st) continue;
       if (!latest || st.mtimeMs > latest) latest = st.mtimeMs;
       if (entry.name.startsWith(today) || pktDateString(st.mtimeMs) === today) {
@@ -661,22 +669,22 @@ function readTodayDiskStats() {
   let jobAppsLastAt = null;
   try {
     const apps = parseCsv(
-      fs.readFileSync(path.join(PATHS.linkedinRoot, "jobs", "applications.csv"), "utf8"),
+      NodeFS.readFileSync(NodePath.join(PATHS.linkedinRoot, "jobs", "applications.csv"), "utf8"),
     );
     for (const row of apps) {
       if (row.date === today) jobAppsToday += 1;
     }
     const jobStat = newestDirActivityMs(
-      path.join(PATHS.linkedinRoot, "jobs"),
+      NodePath.join(PATHS.linkedinRoot, "jobs"),
       /^2026-.*-run\.md$/i,
     );
     jobAppsLastAt = jobStat.latestAt;
   } catch {}
 
-  const dmFiles = newestDirActivityMs(path.join(PATHS.linkedinRoot, "outreach"), /\.md$/i);
-  const moxelPosted = newestDirActivityMs(path.join(PATHS.moxelRoot, "social", "posted"));
+  const dmFiles = newestDirActivityMs(NodePath.join(PATHS.linkedinRoot, "outreach"), /\.md$/i);
+  const moxelPosted = newestDirActivityMs(NodePath.join(PATHS.moxelRoot, "social", "posted"));
   const blinkedSocial = newestDirActivityMs(
-    PATHS.blinkedRoot ? path.join(PATHS.blinkedRoot, "social") : "",
+    PATHS.blinkedRoot ? NodePath.join(PATHS.blinkedRoot, "social") : "",
     /^2026-/,
   );
 
@@ -712,8 +720,9 @@ async function handleSurfAction(body) {
   const prefix = profile !== "default" ? ["--profile", profile] : [];
 
   if (action === "show" || action === "hide") {
+    // Opening can pull synced logins and restart Chrome first.
     const { stdout } = await execFileAsync(PATHS.surfExe, [...prefix, action], {
-      timeout: 12000,
+      timeout: 60000,
       windowsHide: true,
       env,
     });
@@ -722,7 +731,7 @@ async function handleSurfAction(body) {
 
   if (action === "sync") {
     const { stdout } = await execFileAsync(PATHS.surfExe, [...prefix, "sync", "pull"], {
-      timeout: 15000,
+      timeout: 60000,
       windowsHide: true,
       env,
     });
@@ -739,7 +748,6 @@ async function handleSurfAction(body) {
       windowsHide: true,
       env,
     });
-    agentsCache.clear();
     return { status: 200, payload: { ok: true, output: stdout.trim() } };
   }
 
@@ -765,7 +773,7 @@ async function handleSurfAction(body) {
       return { status: 200, payload: { ok: true, output: stdout.trim() } };
     }
 
-    const appr = safeReadJson(path.join(entry.dir, "approvals.json"));
+    const appr = safeReadJson(NodePath.join(entry.dir, "approvals.json"));
     const gate = appr?.gates?.[gateId];
     if (!gate) {
       return { status: 404, payload: { error: "Gate not found or expired" } };
@@ -786,9 +794,9 @@ async function handleSurfAction(body) {
         payload: { error: "Human gate requires approval PIN or out-of-band approval URL" },
       };
     }
-    const tmpFile = path.join(os.tmpdir(), `surf-pin-${crypto.randomUUID()}.txt`);
+    const tmpFile = NodePath.join(NodeOS.tmpdir(), `surf-pin-${NodeCrypto.randomUUID()}.txt`);
     try {
-      fs.writeFileSync(tmpFile, pin, { mode: 0o600 });
+      NodeFS.writeFileSync(tmpFile, pin, { mode: 0o600 });
       const { stdout } = await execFileAsync(
         PATHS.surfExe,
         [...prefix, "gate", "approve", gateId, "--secret-file", tmpFile],
@@ -797,12 +805,19 @@ async function handleSurfAction(body) {
       return { status: 200, payload: { ok: true, output: stdout.trim() } };
     } finally {
       try {
-        fs.unlinkSync(tmpFile);
+        NodeFS.unlinkSync(tmpFile);
       } catch {}
     }
   }
 
   return { status: 400, payload: { error: `Unknown surf action: ${action}` } };
+}
+
+/** Surf explains a failure on stderr; Node's own message is only the command line. */
+export function surfErrorText(err) {
+  if (err?.killed) return "Surf took too long to answer";
+  const text = String(err?.stderr || err?.stdout || err?.message || err).trim();
+  return text.split(/\r?\n/)[0].slice(0, 240);
 }
 
 function readRequestBody(req, maxBytes = 64 * 1024) {
@@ -839,7 +854,7 @@ function sendJson(res, status, payload, extraHeaders = {}) {
 }
 
 export function createBridgeServer({ startedAt = Date.now() } = {}) {
-  return http.createServer(async (req, res) => {
+  return NodeHttp.createServer(async (req, res) => {
     const origin = req.headers.origin;
     if (!isAllowedOrigin(origin)) {
       return sendJson(res, 403, { error: "Forbidden origin" });
@@ -868,8 +883,8 @@ export function createBridgeServer({ startedAt = Date.now() } = {}) {
       }
 
       if (req.method === "POST" && u.pathname === "/api/limits/refresh") {
-        fs.mkdirSync(path.dirname(PATHS.claudeRefreshFlag), { recursive: true });
-        fs.writeFileSync(PATHS.claudeRefreshFlag, String(Date.now()));
+        NodeFS.mkdirSync(NodePath.dirname(PATHS.claudeRefreshFlag), { recursive: true });
+        NodeFS.writeFileSync(PATHS.claudeRefreshFlag, String(Date.now()));
         return sendJson(res, 200, { ok: true }, corsHeaders);
       }
 
@@ -892,12 +907,15 @@ export function createBridgeServer({ startedAt = Date.now() } = {}) {
           "Content-Type": "image/png",
           "Cache-Control": "no-store",
         });
-        return fs.createReadStream(shotPath).pipe(res);
+        return NodeFS.createReadStream(shotPath).pipe(res);
       }
 
       if (req.method === "POST" && u.pathname === "/api/surf/action") {
         const body = await readRequestBody(req);
-        const result = await handleSurfAction(body);
+        const result = await handleSurfAction(body).catch((err) => ({
+          status: 500,
+          payload: { error: surfErrorText(err) },
+        }));
         return sendJson(res, result.status, result.payload, corsHeaders);
       }
 
@@ -913,8 +931,8 @@ export function createBridgeServer({ startedAt = Date.now() } = {}) {
         await execFileAsync(
           process.execPath,
           [
-            path.join(PATHS.moxelRoot, "scripts", "ig-reel-stats.mjs"),
-            path.join("social", "reel-stats-latest.json"),
+            NodePath.join(PATHS.moxelRoot, "scripts", "ig-reel-stats.mjs"),
+            NodePath.join("social", "reel-stats-latest.json"),
           ],
           { cwd: PATHS.moxelRoot, timeout: 30000, windowsHide: true },
         );
@@ -940,7 +958,7 @@ export function createBridgeServer({ startedAt = Date.now() } = {}) {
 function isMainEntry() {
   if (!process.argv[1]) return false;
   try {
-    return pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+    return NodeURL.pathToFileURL(NodePath.resolve(process.argv[1])).href === import.meta.url;
   } catch {
     return false;
   }
@@ -958,8 +976,8 @@ if (isMainEntry()) {
   });
   server.listen(BRIDGE_PORT, BRIDGE_HOST, () => {
     try {
-      fs.mkdirSync(path.dirname(PATHS.pidFile), { recursive: true });
-      fs.writeFileSync(PATHS.pidFile, String(process.pid));
+      NodeFS.mkdirSync(NodePath.dirname(PATHS.pidFile), { recursive: true });
+      NodeFS.writeFileSync(PATHS.pidFile, String(process.pid));
     } catch {}
     console.log(
       `T3 Custom UI bridge listening on http://${BRIDGE_HOST}:${BRIDGE_PORT} (pid ${process.pid})`,
@@ -968,10 +986,10 @@ if (isMainEntry()) {
   const cleanup = () => {
     try {
       if (
-        fs.existsSync(PATHS.pidFile) &&
-        Number(fs.readFileSync(PATHS.pidFile, "utf8")) === process.pid
+        NodeFS.existsSync(PATHS.pidFile) &&
+        Number(NodeFS.readFileSync(PATHS.pidFile, "utf8")) === process.pid
       ) {
-        fs.unlinkSync(PATHS.pidFile);
+        NodeFS.unlinkSync(PATHS.pidFile);
       }
     } catch {}
     process.exit(0);

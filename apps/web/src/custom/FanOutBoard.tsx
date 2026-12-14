@@ -1,11 +1,14 @@
-import { ArrowDownToLineIcon, LayersIcon, XIcon } from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
+import { XIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import { useThreadShells } from "~/state/entities";
-import { AccountDot } from "./SidebarThreadEnhancements";
+import { AlertIcon, ClockIcon, CollectIcon, DoneIcon, DotsIcon, LanesIcon, Tip } from "./icons";
 
 const openBoardKeys = new Set<string>();
 const boardListeners = new Set<() => void>();
@@ -44,11 +47,8 @@ export function useFanOutBoardOpen(threadKey: string): boolean {
 export function useChildThreads(
   environmentId: EnvironmentId,
   parentThreadId: ThreadId,
-  enabled = true,
 ): ReadonlyArray<EnvironmentThreadShell> {
-  const shells = useThreadShells(enabled);
-  if (!enabled) return [];
-  return shells.filter(
+  return useThreadShells().filter(
     (thread) =>
       thread.environmentId === environmentId &&
       thread.id !== parentThreadId &&
@@ -98,151 +98,128 @@ export function buildCollectResultsPrompt(children: ReadonlyArray<EnvironmentThr
   ].join("\n");
 }
 
+const TONE_CLASS_NAME: Record<ReturnType<typeof formatLaneStatusLabel>["tone"], string> = {
+  working: "text-foreground",
+  done: "text-success-foreground",
+  warn: "text-warning-foreground",
+  idle: "text-muted-foreground",
+};
+
+const TONE_ICON: Record<ReturnType<typeof formatLaneStatusLabel>["tone"], typeof DoneIcon> = {
+  working: DotsIcon,
+  done: DoneIcon,
+  warn: AlertIcon,
+  idle: ClockIcon,
+};
+
 export function FanOutHeaderPill({
   environmentId,
   threadId,
-  previewChildren,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly previewChildren?: ReadonlyArray<EnvironmentThreadShell>;
 }) {
-  const liveChildren = useChildThreads(environmentId, threadId, previewChildren === undefined);
-  const children = previewChildren ?? liveChildren;
+  const children = useChildThreads(environmentId, threadId);
   const threadKey = `${environmentId}:${threadId}`;
   const isOpen = useFanOutBoardOpen(threadKey);
 
   if (children.length === 0) return null;
 
-  const activeCount = children.filter((c) => formatLaneStatusLabel(c).tone === "working").length;
+  const working = children.filter((c) => formatLaneStatusLabel(c).tone === "working").length;
+  const label = `${children.length} child ${children.length === 1 ? "thread" : "threads"}, ${working} working`;
 
   return (
-    <button
-      type="button"
-      onClick={() => toggleFanOutBoard(threadKey)}
-      data-custom-fanout-pill="true"
-      aria-expanded={isOpen}
-      title="Toggle fan-out lanes grid"
-      className={
-        isOpen
-          ? "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-white/24 bg-white/[0.11] px-2.5 py-1 text-[11px] font-medium text-white tabular-nums transition-colors"
-          : "t3c-header-pill inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11px] font-medium text-neutral-300 tabular-nums transition-colors hover:border-white/18 hover:text-white"
-      }
-    >
-      <LayersIcon className="size-3 text-neutral-400" />
-      <span>{children.length} lanes</span>
-      {activeCount > 0 ? (
-        <span className="inline-flex items-center gap-1 font-mono text-[10px] text-neutral-300">
-          <span className="size-[5px] rounded-full bg-[#346BF1]" />
-          {activeCount}
+    <Tip label={label} side="bottom">
+      <Button
+        variant="ghost-muted"
+        size="xs"
+        onClick={() => toggleFanOutBoard(threadKey)}
+        data-custom-fanout-pill="true"
+        data-pressed={isOpen ? "" : undefined}
+        aria-expanded={isOpen}
+        aria-label={label}
+      >
+        <LanesIcon />
+        <span className="tabular-nums">
+          {working > 0 ? `${working}/${children.length}` : children.length}
         </span>
-      ) : null}
-    </button>
+      </Button>
+    </Tip>
   );
 }
 
-export function FanOutBoardPanel({
-  environmentId,
-  threadId,
-  onOpenThread,
-  onCollectResults,
-  previewChildren,
-  forceOpen = false,
-}: {
+export function FanOutBoardPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly onOpenThread: (threadId: ThreadId) => void;
   readonly onCollectResults: (promptText: string) => void;
-  readonly previewChildren?: ReadonlyArray<EnvironmentThreadShell>;
-  readonly forceOpen?: boolean;
 }) {
-  const liveChildren = useChildThreads(environmentId, threadId, previewChildren === undefined);
-  const children = previewChildren ?? liveChildren;
-  const threadKey = `${environmentId}:${threadId}`;
-  const isOpen = useFanOutBoardOpen(threadKey) || forceOpen;
+  // Reading every thread is left to the open board, so a closed one costs nothing.
+  const isOpen = useFanOutBoardOpen(`${props.environmentId}:${props.threadId}`);
+  return isOpen ? <FanOutBoard {...props} /> : null;
+}
 
-  if (!isOpen || children.length === 0) return null;
+function FanOutBoard({
+  environmentId,
+  threadId,
+  onOpenThread,
+  onCollectResults,
+}: Parameters<typeof FanOutBoardPanel>[0]) {
+  const children = useChildThreads(environmentId, threadId);
+  if (children.length === 0) return null;
 
   return (
     <section
       data-custom-fanout-board="true"
-      className="mx-auto w-full max-w-(--chat-content-max-width) px-3 pt-2.5 pb-2 sm:px-5"
+      className="flex w-full items-start gap-1 px-3 pb-2 sm:px-5"
     >
-      <div className="t3c-glass rounded-[14px] p-3">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-medium text-neutral-200">
-            <span>Child lanes</span>
-            <span className="font-mono text-[11px] text-neutral-500">{children.length}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onCollectResults(buildCollectResultsPrompt(children))}
-              data-custom-fanout-collect="true"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-white/16 bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-neutral-100 transition-colors hover:border-white/25 hover:bg-white/[0.14]"
+      <div className="-ml-2 flex max-h-32 min-w-0 flex-1 flex-wrap gap-x-1 overflow-y-auto">
+        {children.map((child) => {
+          const status = formatLaneStatusLabel(child);
+          const StatusIcon = TONE_ICON[status.tone];
+          return (
+            <Tip
+              key={child.id}
+              side="bottom"
+              label={`${status.label}, ${formatModelSlugName(child.modelSelection.model)}`}
             >
-              <ArrowDownToLineIcon className="size-3 text-neutral-300" />
-              Collect results
-            </button>
-            <button
-              type="button"
-              onClick={() => setFanOutBoardOpen(threadKey, false)}
-              className="cursor-pointer rounded-md p-1 text-neutral-500 transition-colors hover:bg-white/[0.08] hover:text-neutral-200"
-              aria-label="Close fan-out lanes"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid max-h-60 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-          {children.map((child) => {
-            const st = formatLaneStatusLabel(child);
-            const instanceId = child.runtime?.providerInstanceId ?? child.modelSelection.instanceId;
-            const modelName = formatModelSlugName(child.modelSelection.model);
-
-            return (
               <button
-                key={child.id}
                 type="button"
                 onClick={() => onOpenThread(child.id)}
-                data-custom-privacy-redact="true"
-                className="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-2.5 text-left transition-colors hover:border-white/18 hover:bg-white/[0.06]"
+                className="flex h-7 max-w-64 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <AccountDot providerInstanceId={instanceId} />
-                    <span className="truncate text-xs font-medium text-neutral-100">
-                      {child.title}
-                    </span>
-                  </div>
-                  <span
-                    className={
-                      st.tone === "working"
-                        ? "shrink-0 font-mono text-[10px] text-sky-400"
-                        : st.tone === "done"
-                          ? "shrink-0 font-mono text-[10px] text-emerald-400"
-                          : st.tone === "warn"
-                            ? "shrink-0 font-mono text-[10px] text-amber-400"
-                            : "shrink-0 font-mono text-[10px] text-neutral-500"
-                    }
-                  >
-                    {st.label}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[10.5px] text-neutral-500">
-                  <span className="truncate">{modelName}</span>
-                  {child.branch ? (
-                    <span className="truncate font-mono text-[10px] opacity-80">
-                      {child.branch}
-                    </span>
-                  ) : null}
-                </div>
+                <StatusIcon className={cn("size-3.5 shrink-0", TONE_CLASS_NAME[status.tone])} />
+                <span className="sr-only">{status.label}</span>
+                <span
+                  data-custom-privacy-redact="true"
+                  className="min-w-0 truncate text-foreground"
+                >
+                  {child.title}
+                </span>
               </button>
-            );
-          })}
-        </div>
+            </Tip>
+          );
+        })}
       </div>
+      <Tip label="Ask this thread to sum up every child" side="bottom">
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          data-custom-fanout-collect="true"
+          aria-label="Ask this thread to sum up every child"
+          onClick={() => onCollectResults(buildCollectResultsPrompt(children))}
+        >
+          <CollectIcon />
+        </Button>
+      </Tip>
+      <Button
+        variant="ghost-muted"
+        size="icon-xs"
+        aria-label="Close"
+        onClick={() => setFanOutBoardOpen(`${environmentId}:${threadId}`, false)}
+      >
+        <XIcon />
+      </Button>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { resolveAccountMeta } from "./accountPalette";
+
+import { ClockIcon, Tip } from "./icons";
 
 export const STALL_THRESHOLD_MS = 5 * 60 * 1000;
 
@@ -51,34 +52,18 @@ export function computeStallMinutes(
   return Math.floor(diff / 60_000);
 }
 
-export function AccountDot({
-  providerInstanceId,
-}: {
-  readonly providerInstanceId: string | null | undefined;
-}) {
-  const meta = resolveAccountMeta(providerInstanceId);
-  if (!meta) return null;
-
-  return (
-    <span
-      data-custom-account-dot="true"
-      data-custom-account={meta.key}
-      title={`${meta.label} (${providerInstanceId})`}
-      aria-label={meta.label}
-      className="inline-block size-[6px] shrink-0 rounded-full ring-1 ring-black/50"
-      style={{ backgroundColor: meta.color }}
-    />
-  );
-}
-
 export function StallBadge({ minutes }: { readonly minutes: number }) {
+  const label = `No activity for ${minutes} minutes`;
   return (
-    <span
-      data-custom-stall-badge="true"
-      title={`Running thread has been quiet for ${minutes}m`}
-      className="inline-flex shrink-0 items-center font-mono text-[10px] leading-none text-amber-400/90 tabular-nums"
-    >
-      quiet {minutes}m
-    </span>
+    <Tip label={label}>
+      <span
+        data-custom-stall-badge="true"
+        aria-label={label}
+        className="inline-flex shrink-0 items-center gap-0.5 text-xs leading-none text-warning-foreground tabular-nums"
+      >
+        <ClockIcon className="size-3" />
+        {minutes}m
+      </span>
+    </Tip>
   );
 }

@@ -8,8 +8,6 @@ import { localEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 import { environmentSession } from "./state/session";
 import { getCustomThemes } from "./themePalette";
-// [custom-ui]
-import { T3_LIFTED_THEME_ID, T3_LIFTED_WALLPAPER_URL } from "./custom/t3LiftedTheme";
 
 const THEME_BACKGROUND_VARIABLE = "--theme-background-image";
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
@@ -24,8 +22,7 @@ function show(nextUrl: string | null): void {
   const root = document.documentElement;
   if (nextUrl === null) root.style.removeProperty(THEME_BACKGROUND_VARIABLE);
   else root.style.setProperty(THEME_BACKGROUND_VARIABLE, `url("${nextUrl}")`);
-  // [custom-ui] Only revoke blob URLs; bundled asset URLs stay valid
-  if (objectUrl !== null && objectUrl.startsWith("blob:")) URL.revokeObjectURL(objectUrl);
+  if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
   objectUrl = nextUrl;
 }
 
@@ -77,11 +74,6 @@ export function applyThemeBackground(themeId: string | undefined): void {
   loading?.abort();
   loading = null;
   // The previous image must not show under the next theme while it loads.
-  // [custom-ui] Use bundled fluted-glass wallpaper for t3-lifted immediately when no server revision is loaded
-  if (themeId === T3_LIFTED_THEME_ID && key === null) {
-    show(T3_LIFTED_WALLPAPER_URL);
-    return;
-  }
   show(null);
   if (environmentId === null || themeId === undefined || key === null) return;
   const controller = new AbortController();

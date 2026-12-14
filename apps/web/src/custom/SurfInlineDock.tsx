@@ -1,20 +1,19 @@
-import {
-  ArrowUpRightIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  KeyRoundIcon,
-  XIcon,
-} from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
+import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { Spinner } from "~/components/ui/spinner";
+import { cn } from "~/lib/utils";
 import {
   runSurfAction,
   surfGateImageUrl,
   useSurfState,
   type SurfGateInfo,
-  type SurfStateResponse,
   type SurfViewerInfo,
 } from "./bridgeClient";
+import { LockIcon, OpenIcon, SurfIcon, Tip } from "./icons";
 
 const APPROVAL_URL_RE = /http:\/\/127\.0\.0\.1:\d+\/approve\/(gate_[A-Za-z0-9]+)\?[^\s)"'>]+/g;
 
@@ -40,246 +39,210 @@ function formatTtl(expiresAt: number, nowMs: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const CARD_CLASS_NAME = "overflow-hidden rounded-xl border border-border/60 bg-card";
+
 function SurfViewerCard({ viewer }: { readonly viewer: SurfViewerInfo }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div data-custom-surf-liveview="true" className="t3c-glass overflow-hidden rounded-[14px]">
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3.5 py-2 text-xs">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="size-[6px] shrink-0 rounded-full bg-emerald-400" />
-          <span className="font-medium text-neutral-100">Surf handoff</span>
-          <span className="font-mono text-[10.5px] text-neutral-500">{viewer.profile}</span>
-          {viewer.msg ? <span className="truncate text-neutral-400">· {viewer.msg}</span> : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <a
-            href={viewer.url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-[7px] border border-white/[0.09] bg-white/[0.03] px-2 py-0.5 text-[11px] text-neutral-300 transition-colors hover:border-white/20 hover:text-white"
+    <div data-custom-surf-liveview="true" className={CARD_CLASS_NAME}>
+      <div className="flex h-9 items-center gap-2 ps-3 pe-1.5 text-sm">
+        <SurfIcon className="shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-foreground">
+          {viewer.msg || `${viewer.profile} needs you`}
+        </span>
+        <Tip label="Open in your browser">
+          <Button
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label="Open in your browser"
+            render={<a href={viewer.url} target="_blank" rel="noreferrer" />}
           >
-            Open
-            <ArrowUpRightIcon className="size-3" />
-          </a>
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            className="cursor-pointer rounded-md p-1 text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
-            aria-label={collapsed ? "Expand live view" : "Collapse live view"}
-          >
-            {collapsed ? (
-              <ChevronUpIcon className="size-3.5" />
-            ) : (
-              <ChevronDownIcon className="size-3.5" />
-            )}
-          </button>
-        </div>
+            <OpenIcon />
+          </Button>
+        </Tip>
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={collapsed ? "Show the page" : "Hide the page"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          <ChevronDownIcon className={cn(collapsed && "rotate-180")} />
+        </Button>
       </div>
       {!collapsed ? (
         <iframe
           src={viewer.url}
           title={`Surf live view (${viewer.profile})`}
+          // oxlint-disable-next-line react/iframe-missing-sandbox -- Surf's own loopback page, a different origin from the app, and it needs that origin to reach its server
           sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals"
-          className="h-[min(440px,36vh)] w-full border-0 bg-[#08090d]"
+          className="h-[min(440px,36vh)] w-full border-0 border-t border-border/60 bg-background"
         />
       ) : null}
     </div>
   );
 }
 
+/** Ticks on its own, so the countdown does not redraw the preview image or the form. */
+function Countdown({ expiresAt }: { readonly expiresAt: number }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the gate countdown in step with the wall clock
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+      {formatTtl(expiresAt, nowMs)}
+    </span>
+  );
+}
+
 function SurfGateCard({
   gate,
-  nowMs,
   approvalUrl,
-  previewOnly,
 }: {
   readonly gate: SurfGateInfo;
-  readonly nowMs: number;
-  readonly approvalUrl?: string | undefined;
-  readonly previewOnly: boolean;
+  readonly approvalUrl: string | undefined;
 }) {
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const imgSrc =
-    gate.previewSrc || (gate.hasPreview ? surfGateImageUrl(gate.profile, gate.id) : null);
+  const needsPin = gate.level === "human";
+  const image = gate.hasPreview ? surfGateImageUrl(gate.profile, gate.id) : null;
 
-  const handleAction = async (action: "gate-approve" | "gate-reject") => {
-    if (previewOnly || busy) return;
+  const answer = async (action: "gate-approve" | "gate-reject") => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await runSurfAction({
+      const result = await runSurfAction({
         action,
         profile: gate.profile,
         id: gate.id,
-        ...(action === "gate-approve" && gate.level === "human" && pin ? { pin } : {}),
+        ...(action === "gate-approve" && needsPin && pin ? { pin } : {}),
       });
-      if (!res.ok) {
-        setError(res.error || "Action failed");
-      }
+      if (!result.ok) setError(result.error || "Surf did not answer");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div
-      data-custom-surf-gate={gate.level}
-      className="t3c-glass relative overflow-hidden rounded-[14px] p-3.5"
-      style={{
-        boxShadow:
-          "inset 2px 0 0 rgba(245, 158, 11, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 46px rgba(0, 0, 0, 0.52)",
-      }}
-    >
-      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="font-medium text-neutral-100">
-            {gate.level === "human" ? "Human approval" : "Confirm action"}
-          </span>
-          <span className="font-mono text-[10.5px] text-neutral-500">
-            {gate.profile}
-            {gate.agent ? ` / ${gate.agent}` : ""}
-          </span>
-        </div>
-        <span className="shrink-0 font-mono text-[11px] text-neutral-400 tabular-nums">
-          {formatTtl(gate.expiresAt, nowMs)}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {imgSrc ? (
+    <div data-custom-surf-gate={gate.level} className={cn(CARD_CLASS_NAME, "p-3")}>
+      <div className="flex gap-3">
+        {image ? (
           <img
-            src={imgSrc}
-            alt={gate.targetText || gate.target || "Surf action preview"}
-            className="h-[88px] w-[148px] shrink-0 rounded-[9px] border border-white/[0.09] bg-black object-cover"
+            src={image}
+            alt="The page Surf is about to act on"
+            className="h-20 w-32 shrink-0 rounded-md border border-border/60 object-cover"
           />
         ) : null}
-
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <code className="rounded-[6px] border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10.5px] text-neutral-200">
-              {gate.cmd}
-            </code>
-            {gate.targetText ? (
-              <span className="truncate font-medium text-neutral-100">"{gate.targetText}"</span>
-            ) : null}
-            {gate.target ? (
-              <span className="truncate font-mono text-[10.5px] text-neutral-500">
-                {gate.target}
-              </span>
-            ) : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+              {gate.cmd} {gate.targetText ? `"${gate.targetText}"` : gate.target}
+            </span>
+            <Countdown expiresAt={gate.expiresAt} />
           </div>
-
-          {gate.note ? <div className="text-[11.5px] text-neutral-300">{gate.note}</div> : null}
-
-          {gate.url ? (
-            <div className="truncate font-mono text-[10.5px] text-neutral-500">{gate.url}</div>
-          ) : null}
-
+          {gate.note ? <p className="text-foreground">{gate.note}</p> : null}
+          <p className="truncate text-xs text-muted-foreground">
+            {gate.profile}, {gate.url}
+          </p>
           {gate.formSummary.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {gate.formSummary.slice(0, 6).map((field, idx) => (
-                <span
-                  key={`${field.name || field.label || idx}`}
-                  className="inline-flex items-center gap-1 rounded-[6px] border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5 text-[10.5px]"
-                >
-                  <span className="text-neutral-500">
-                    {field.label || field.name || field.id || "field"}
-                  </span>
-                  <span className="text-neutral-200">
-                    {field.redacted ? "••••" : field.value || "(empty)"}
-                  </span>
-                </span>
+            <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+              {gate.formSummary.slice(0, 6).map((field, index) => (
+                <div key={field.name || field.label || index} className="contents">
+                  <dt className="text-muted-foreground">
+                    {field.label || field.name || field.id || "Field"}
+                  </dt>
+                  <dd className="truncate text-foreground">
+                    {field.redacted ? "Hidden" : field.value || "Empty"}
+                  </dd>
+                </div>
               ))}
-            </div>
+            </dl>
           ) : null}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-white/[0.07] pt-2.5">
-        {gate.level === "human" ? (
-          <>
-            <div className="relative mr-auto flex min-w-44 flex-1 items-center gap-1.5">
-              <KeyRoundIcon className="size-3.5 shrink-0 text-neutral-500" />
-              <input
-                type="password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                placeholder="Approval PIN / secret"
-                className="h-7 w-full max-w-52 rounded-[7px] border border-white/[0.11] bg-black/50 px-2.5 text-xs text-neutral-100 placeholder:text-neutral-500 focus:border-[#346BF1] focus:outline-none"
-              />
-            </div>
-            {approvalUrl ? (
-              <a
-                href={approvalUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-[7px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-white/20 hover:bg-white/[0.08]"
-              >
-                Approval link
-                <ArrowUpRightIcon className="size-3" />
-              </a>
-            ) : null}
-          </>
+      <div className="mt-3 flex items-center justify-end gap-2">
+        {error ? (
+          <span
+            role="alert"
+            className="me-auto min-w-0 truncate text-xs text-destructive-foreground"
+          >
+            {error}
+          </span>
         ) : null}
-
-        {error ? <span className="mr-auto text-[11px] text-red-400">{error}</span> : null}
-
-        <button
-          type="button"
+        {needsPin ? (
+          <div className="flex items-center gap-1.5">
+            <LockIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <Input
+              type="password"
+              size="sm"
+              value={pin}
+              onChange={(event) => setPin(event.target.value)}
+              aria-label="Approval PIN"
+              placeholder="PIN"
+              className="w-28"
+            />
+          </div>
+        ) : null}
+        {approvalUrl ? (
+          <Tip label="Approve in your browser">
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              aria-label="Approve in your browser"
+              render={<a href={approvalUrl} target="_blank" rel="noreferrer" />}
+            >
+              <OpenIcon />
+            </Button>
+          </Tip>
+        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
           disabled={busy}
-          onClick={() => void handleAction("gate-reject")}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-white/[0.1] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-neutral-300 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+          onClick={() => void answer("gate-reject")}
         >
-          <XIcon className="size-3" />
           Reject
-        </button>
-        <button
-          type="button"
-          disabled={busy || (gate.level === "human" && !pin.trim())}
-          onClick={() => void handleAction("gate-approve")}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] bg-[#346BF1] px-3 py-1 text-[11px] font-medium text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+        </Button>
+        <Button
+          size="sm"
+          disabled={busy || (needsPin && !pin.trim())}
+          onClick={() => void answer("gate-approve")}
         >
-          <CheckIcon className="size-3" />
+          {busy ? <Spinner /> : null}
           Approve
-        </button>
+        </Button>
       </div>
     </div>
   );
 }
 
 export function SurfInlineDock({
-  detectedApprovalUrls,
-  previewState,
+  messages,
 }: {
-  readonly detectedApprovalUrls?: ReadonlyMap<string, string>;
-  readonly previewState?: SurfStateResponse;
+  readonly messages: ReadonlyArray<{ readonly text: string }>;
 }) {
-  const polled = useSurfState(previewState === undefined);
-  const state = previewState ?? polled.data;
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const { data, offline } = useSurfState();
+  if (!data || offline) return null;
 
-  const activeGatesCount = state?.gates?.length ?? 0;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 1s timer keeps Surf gate TTL countdown synced with wall clock
-  useEffect(() => {
-    if (activeGatesCount === 0 || previewState) return;
-    setNowMs(Date.now());
-    const id = setInterval(() => setNowMs(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [activeGatesCount, previewState]);
-
-  const viewers = state?.viewers ?? [];
-  const gates = (state?.gates ?? []).filter(
-    (g) => g.status === "pending" && (previewState ? true : g.expiresAt > nowMs),
-  );
-
+  const viewers = data.viewers;
+  const gates = data.gates.filter((gate) => gate.status === "pending");
   if (viewers.length === 0 && gates.length === 0) return null;
 
+  // Scanning the whole thread is only worth it while an approval waits on a link from it.
+  const approvalUrls = gates.some((gate) => gate.level === "human")
+    ? extractApprovalUrlsFromText(messages.map((message) => message.text))
+    : null;
+
   return (
-    <div data-custom-surf-dock="true" className="mb-2.5 flex flex-col gap-2.5">
+    <div data-custom-surf-dock="true" className="mb-2 flex flex-col gap-2">
       {viewers.map((viewer) => (
         <SurfViewerCard key={`${viewer.profile}:${viewer.url}`} viewer={viewer} />
       ))}
@@ -287,9 +250,7 @@ export function SurfInlineDock({
         <SurfGateCard
           key={`${gate.profile}:${gate.id}`}
           gate={gate}
-          nowMs={nowMs}
-          approvalUrl={detectedApprovalUrls?.get(gate.id)}
-          previewOnly={previewState !== undefined}
+          approvalUrl={approvalUrls?.get(gate.id)}
         />
       ))}
     </div>

@@ -1,17 +1,20 @@
-import { Link2Icon } from "lucide-react";
+/* oxlint-disable t3code/no-untranslated-copy -- a personal layer that stays English, so upstream catalogs never conflict on a rebase */
+import { Button } from "~/components/ui/button";
+import { FolderIcon, RepoIcon, ShieldIcon, SkillIcon, Tip, type Icon } from "./icons";
 
 export type TriageKind = "project" | "safety" | "repos" | "skill";
 
 export interface TriageChipDef {
   readonly kind: TriageKind;
   readonly label: string;
+  readonly icon: Icon;
 }
 
 export const TRIAGE_CHIPS: ReadonlyArray<TriageChipDef> = [
-  { kind: "project", label: "Useful for which project?" },
-  { kind: "safety", label: "Safety check" },
-  { kind: "repos", label: "Extract repos" },
-  { kind: "skill", label: "Turn into skill" },
+  { kind: "project", label: "Useful for which project?", icon: FolderIcon },
+  { kind: "safety", label: "Safety check", icon: ShieldIcon },
+  { kind: "repos", label: "Extract repos", icon: RepoIcon },
+  { kind: "skill", label: "Turn into skill", icon: SkillIcon },
 ];
 
 const TRIAGE_URL_RE = /https?:\/\/(?:www\.)?(?:x\.com|twitter\.com|github\.com)\/[^\s<>()]+/gi;
@@ -73,21 +76,20 @@ export function LinkTriageChips({
   if (urls.length === 0) return null;
 
   return (
-    <div
-      data-custom-link-triage="true"
-      className="mb-2.5 flex flex-wrap items-center gap-1.5 border-b border-white/[0.07] pb-2"
-    >
-      <Link2Icon aria-hidden className="mr-0.5 size-3 text-neutral-500" />
+    <div data-custom-link-triage="true" className="-ms-1 mb-1 flex items-center gap-0.5">
       {TRIAGE_CHIPS.map((chip) => (
-        <button
-          key={chip.kind}
-          type="button"
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={() => onApplyPrompt(buildTriagePrompt(chip.kind, prompt, urls))}
-          className="cursor-pointer rounded-[7px] border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
-        >
-          {chip.label}
-        </button>
+        <Tip key={chip.kind} label={chip.label}>
+          <Button
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={chip.label}
+            // Keeps the caret in the composer.
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => onApplyPrompt(buildTriagePrompt(chip.kind, prompt, urls))}
+          >
+            <chip.icon />
+          </Button>
+        </Tip>
       ))}
     </div>
   );

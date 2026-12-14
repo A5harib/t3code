@@ -36,8 +36,6 @@ import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
-// [custom-ui]
-import { T3_LIFTED_THEME } from "./custom/t3LiftedTheme";
 
 export { EMBER_THEME, GROVE_THEME, IRIS_THEME, OCEAN_THEME, T3_CHAT_THEME, THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
@@ -402,12 +400,8 @@ function readStoredEnvironmentThemes(): ReadonlyArray<ThemeDefinition> {
  */
 export const environmentThemeDefinitionsAtom = Atom.make((get) => {
   const published = get(publishedThemesAtom);
-  const rawDefinitions =
+  const definitions =
     published === null ? readStoredEnvironmentThemes() : publishedThemeDefinitions(published);
-  // [custom-ui] Ensure bundled t3-lifted theme is always available even offline or on a fresh install
-  const definitions = rawDefinitions.some((d) => d.id === T3_LIFTED_THEME.id)
-    ? rawDefinitions
-    : [T3_LIFTED_THEME, ...rawDefinitions];
   const previous = Option.getOrNull(get.self<ReadonlyArray<ThemeDefinition>>());
   return previous !== null && Equal.equals(previous, definitions) ? previous : definitions;
 }).pipe(Atom.keepAlive, Atom.withLabel("web-environment-theme-definitions"));
@@ -1288,8 +1282,7 @@ export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | nu
     BUILT_IN_THEME_DEFINITIONS.find((definition) => definition.id === themeId) ??
     getCustomThemes().find((definition) => definition.id === themeId) ??
     getEnvironmentThemes().find((definition) => definition.id === themeId) ??
-    // [custom-ui]
-    (themeId === T3_LIFTED_THEME.id ? T3_LIFTED_THEME : null)
+    null
   );
 }
 
