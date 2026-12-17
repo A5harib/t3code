@@ -158,12 +158,16 @@ function rebase(fromTag, toTag) {
   }
 }
 
+// Only the web app and what it needs. The full monorepo pulls mobile and cloud packages that
+// the custom UI never uses, and their large downloads time out on a slow connection.
+const INSTALL = 'vp install --filter "@t3tools/web..."';
+
 async function install() {
   // Two tries: a slow npm registry sometimes leaves the first one hanging.
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       await run(
-        "vp install --frozen-lockfile",
+        `${INSTALL} --frozen-lockfile`,
         BUILD_DIR,
         "The package install failed.",
         30 * MINUTE,
@@ -174,7 +178,7 @@ async function install() {
     }
   }
   log("Trying once more without --frozen-lockfile, in case the lockfile no longer matches.");
-  await run("vp install", BUILD_DIR, "The package install failed.", 30 * MINUTE);
+  await run(INSTALL, BUILD_DIR, "The package install failed.", 30 * MINUTE);
   if (git(["status", "--porcelain", "pnpm-lock.yaml"], BUILD_DIR)) {
     git(
       ["commit", "-q", "-m", "chore(custom-ui): refresh the lockfile", "pnpm-lock.yaml"],
