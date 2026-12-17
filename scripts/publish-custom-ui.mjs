@@ -79,7 +79,7 @@ function baseVersion() {
 }
 
 /** Read from the installed app itself: T3 Code's own version file can lag behind an update. */
-function installedVersion() {
+export function installedVersion() {
   const exe = NodePath.join(
     process.env.LOCALAPPDATA ?? "",
     "Programs/t3code/T3 Code (Nightly).exe",

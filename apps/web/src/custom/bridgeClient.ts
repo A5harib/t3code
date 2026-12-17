@@ -232,6 +232,7 @@ const linkedinStore = createPolledStore<LinkedInQuotaResponse>(
 );
 const moxelStore = createPolledStore<MoxelStatusResponse>("/api/projects/moxel-status", 60_000);
 const todayStore = createPolledStore<TodayDiskStatsResponse>("/api/today", 60_000);
+const syncStore = createPolledStore<CustomUiSyncStatus>("/api/custom-ui/sync", 15_000);
 
 const EMPTY_SNAPSHOT: BridgeStoreSnapshot<never> = { data: null, offline: false };
 const getEmptySnapshot = () => EMPTY_SNAPSHOT;
@@ -259,6 +260,30 @@ export function useLinkedInQuota(enabled = true) {
 
 export function useMoxelStatus(enabled = true) {
   return usePolledStore(moxelStore, enabled);
+}
+
+/** What scripts/sync-custom-ui.mjs last wrote to ~/.t3/custom-ui-sync.json. */
+export interface CustomUiSyncStatus {
+  readonly state: "running" | "current" | "failed" | "unknown";
+  readonly step?: "rebase" | "install" | "checks" | "build";
+  readonly to?: string;
+  readonly error?: string;
+  readonly log?: string;
+}
+
+export function useCustomUiSync(enabled = true) {
+  return usePolledStore(syncStore, enabled);
+}
+
+/** Asks the bridge to start the sync task now instead of at its next half hour. */
+export async function startCustomUiSync(): Promise<boolean> {
+  try {
+    const res = await fetch(`${CUSTOM_BRIDGE_URL}/api/custom-ui/sync`, { method: "POST" });
+    await syncStore.refresh();
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export function useTodayDiskStats(enabled = true) {

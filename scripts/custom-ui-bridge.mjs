@@ -23,6 +23,7 @@ const PATHS = {
   claudeLive: NodePath.join(HOME, ".claude", "claude-usage-live.json"),
   claudeRefreshFlag: NodePath.join(HOME, ".claude", "claude-usage-refresh.flag"),
   t3Settings: NodePath.join(HOME, ".t3", "userdata", "settings.json"),
+  syncStatus: NodePath.join(HOME, ".t3", "custom-ui-sync.json"),
   surfExe: NodePath.join(HOME, ".local", "bin", "surf.EXE"),
   surfHomes: [
     process.env.SURF_HOME || null,
@@ -33,6 +34,8 @@ const PATHS = {
   moxelRoot: "C:\\Users\\WorkHorizon\\Desktop\\html\\next\\five-times",
   blinkedRoot: "C:\\Users\\WorkHorizon\\Desktop\\blinked\\blinked-content",
 };
+
+export const SYNC_TASK = "T3 custom UI sync";
 
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 const GATE_ID_RE = /^gate_[A-Za-z0-9]+$/;
@@ -922,6 +925,25 @@ export function createBridgeServer({ startedAt = Date.now() } = {}) {
         NodeFS.mkdirSync(NodePath.dirname(PATHS.claudeRefreshFlag), { recursive: true });
         NodeFS.writeFileSync(PATHS.claudeRefreshFlag, String(Date.now()));
         return sendJson(res, 200, { ok: true }, corsHeaders);
+      }
+
+      if (req.method === "GET" && u.pathname === "/api/custom-ui/sync") {
+        return sendJson(
+          res,
+          200,
+          safeReadJson(PATHS.syncStatus) ?? { state: "unknown" },
+          corsHeaders,
+        );
+      }
+
+      if (req.method === "POST" && u.pathname === "/api/custom-ui/sync") {
+        // Through Task Scheduler, so the sync outlives the bridge and any T3 session.
+        try {
+          await execFileAsync("schtasks.exe", ["/run", "/tn", SYNC_TASK], { windowsHide: true });
+          return sendJson(res, 200, { ok: true }, corsHeaders);
+        } catch {
+          return sendJson(res, 500, { error: `The "${SYNC_TASK}" task is missing.` }, corsHeaders);
+        }
       }
 
       if (req.method === "GET" && u.pathname === "/api/surf/state") {

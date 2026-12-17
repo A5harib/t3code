@@ -50,14 +50,22 @@ This builds, then copies the result into `~/.t3/custom-frontend`. `index.html` g
 
 ## After a T3 Code update
 
-The frontend and the app should come from the same nightly. When T3 Code is newer, the sidebar shows "Custom UI is behind". Its Update button starts a chat with the request filled in. `node scripts/publish-custom-ui.mjs --check` tells you the same from a terminal, and a publish stops when the versions differ.
+The custom UI follows T3 Code updates by itself. `scripts/sync-custom-ui.mjs` sees that T3 Code is newer, rebases `custom-ui` onto that release's tag, installs, runs the checks below, builds and publishes. T3 Code reloads once when it's done. The sidebar shows "Updating custom UI" meanwhile.
 
-1. Back up: `git branch custom-ui-backup-<date>`
-2. Fetch the tag of the installed version: `git fetch --no-tags upstream refs/tags/v<version>:refs/tags/v<version>`
-3. Rebase: `git rebase --onto v<version> <old-tag> custom-ui`
-4. Install packages: `vp install --frozen-lockfile`
-5. Run the checks below, and change the version at the top of this file.
-6. Ask before this step, because it reloads T3 Code once: `node scripts/publish-custom-ui.mjs`
+- The `T3 custom UI sync` scheduled task runs it at sign-in and every 30 minutes. The bridge starts the task as soon as the sidebar sees a newer T3 Code.
+- The work happens in `~/.t3/custom-ui-build`, a separate worktree. A conflict or failing check leaves your checkout and the live frontend as they were.
+- On success `custom-ui` moves to the new commits, the old tip stays on `custom-ui-before-sync`, and the fork gets a push when it still held the old tip. Uncommitted edits in this checkout are kept.
+- Status is in `~/.t3/custom-ui-sync.json`, the full output in `~/.t3/custom-ui-sync.log`.
+
+When it fails, the sidebar says "Custom UI update failed" and its Update button starts a chat with the error. Fix the cause on `custom-ui`, then run `node scripts/sync-custom-ui.mjs --retry`. A failure isn't retried on its own until there's a new commit or a newer T3 Code.
+
+To set up the task on a new PC:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument '"C:\Users\WorkHorizon\Desktop\html\t3code-custom\scripts\run-sync.vbs"'
+$triggers = @((New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 30)))
+Register-ScheduledTask -TaskName "T3 custom UI sync" -Action $action -Trigger $triggers -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1))
+```
 
 ## Bridge
 
