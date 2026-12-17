@@ -21,7 +21,12 @@ NodeTest.test("compareVersions orders nightly builds by date and build number", 
 NodeTest.test("shouldSync runs for a newer T3 Code and does not repeat a failure", () => {
   const base = "0.1.17-nightly.20261214.6214";
   const installed = "0.1.17-nightly.20261216.6329";
-  NodeAssert.equal(shouldSync({ installed: base, base, tip: "a", last: null }), false);
+  const published = { state: "current", version: base, tip: "a" };
+  NodeAssert.equal(shouldSync({ installed: base, base, tip: "a", last: published }), false);
+  // On the installed release but never published, as after fixing a failed sync.
+  NodeAssert.equal(shouldSync({ installed: base, base, tip: "b", last: published }), true);
+  NodeAssert.equal(shouldSync({ installed: base, base, tip: "a", last: null }), true);
+  NodeAssert.equal(shouldSync({ installed: "0.1.16-nightly.20261201.1", base, tip: "a" }), false);
   NodeAssert.equal(shouldSync({ installed: null, base, tip: "a", last: null }), false);
   NodeAssert.equal(shouldSync({ installed, base, tip: "a", last: null }), true);
 

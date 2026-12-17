@@ -30,11 +30,14 @@ export function compareVersions(a, b) {
 }
 
 /**
- * Whether to try a sync now. A failed attempt is not retried every half hour for the same
- * release and the same commits: it waits for a new release, a new commit or --retry.
+ * Whether to try a sync now: T3 Code is newer than the branch, or the branch is on the installed
+ * release but that build was never published (say, after a fix for a failed sync). A failure is
+ * not retried for the same release and commits until a new commit, a newer release or --retry.
  */
 export function shouldSync({ installed, base, tip, last, retry }) {
-  if (!installed || !base || compareVersions(installed, base) <= 0) return false;
+  if (!installed || !base || compareVersions(installed, base) < 0) return false;
+  const published = last?.state === "current" && last.version === installed && last.tip === tip;
+  if (compareVersions(installed, base) === 0 && published) return false;
   if (retry) return true;
   return !(last?.state === "failed" && last.to === installed && last.tip === tip);
 }
@@ -237,24 +240,19 @@ async function main() {
   const base = git(["describe", "--tags", "--abbrev=0", "--match", "v*", BRANCH], repo).slice(1);
   const last = readStatus();
 
-  if (!shouldSync({ installed, base, tip, last, retry })) {
-    if (installed && compareVersions(installed, base) <= 0 && last?.state !== "current") {
-      writeStatus({ state: "current", version: base, tip });
-    }
-    return;
-  }
+  if (!shouldSync({ installed, base, tip, last, retry })) return;
   if (!takeLock()) return;
 
   const fromTag = `v${base}`;
   const toTag = `v${installed}`;
   const common = { from: base, to: installed, tip, log: LOG_PATH };
-  log(`Sync ${base} -> ${installed}`);
+  log(fromTag === toTag ? `Publish ${installed} at ${tip}` : `Sync ${base} -> ${installed}`);
   writeStatus({ state: "running", step: "rebase", ...common });
 
   try {
     git(["fetch", "-q", "--no-tags", "upstream", `refs/tags/${toTag}:refs/tags/${toTag}`], repo);
     prepareWorktree(repo, tip);
-    rebase(fromTag, toTag);
+    if (fromTag !== toTag) rebase(fromTag, toTag);
 
     writeStatus({ state: "running", step: "install", ...common });
     await install();
@@ -275,7 +273,10 @@ async function main() {
     await run("node scripts/publish-custom-ui.mjs", BUILD_DIR, "The build or publish failed.");
 
     const newTip = git(["rev-parse", "HEAD"], BUILD_DIR);
-    const notes = [moveBranch(repo, tip, newTip), push(repo, tip, newTip)].filter(Boolean);
+    const notes =
+      newTip === tip
+        ? []
+        : [moveBranch(repo, tip, newTip), push(repo, tip, newTip)].filter(Boolean);
     notes.forEach((note) => log(note));
     log(`Published ${installed} at ${newTip}`);
     writeStatus({

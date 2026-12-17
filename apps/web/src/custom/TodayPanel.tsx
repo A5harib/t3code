@@ -4,7 +4,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 
 import { cn } from "~/lib/utils";
-import { useThreadShells } from "~/state/entities";
+import { useVisibleThreadShells } from "~/state/entities";
 import { useTodayDiskStats } from "./bridgeClient";
 import {
   BriefcaseIcon,
@@ -152,7 +152,7 @@ export function TodayPanel({
   readonly onStartJob: (request: TodayStartRequest) => void;
 }) {
   const [expanded, setExpandedState] = useState(readExpanded);
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const disk = useTodayDiskStats().data;
   const today = disk?.today ?? pktTodayDateString();
 

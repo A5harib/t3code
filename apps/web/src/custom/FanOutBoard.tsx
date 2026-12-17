@@ -7,7 +7,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
-import { useThreadShells } from "~/state/entities";
+import { useVisibleThreadShells } from "~/state/entities";
 import { AlertIcon, ClockIcon, CollectIcon, DoneIcon, DotsIcon, LanesIcon, Tip } from "./icons";
 
 const openBoardKeys = new Set<string>();
@@ -48,7 +48,7 @@ export function useChildThreads(
   environmentId: EnvironmentId,
   parentThreadId: ThreadId,
 ): ReadonlyArray<EnvironmentThreadShell> {
-  return useThreadShells().filter(
+  return useVisibleThreadShells().filter(
     (thread) =>
       thread.environmentId === environmentId &&
       thread.id !== parentThreadId &&

@@ -57,7 +57,9 @@ The custom UI follows T3 Code updates by itself. `scripts/sync-custom-ui.mjs` se
 - On success `custom-ui` moves to the new commits, the old tip stays on `custom-ui-before-sync`, and the fork gets a push when it still held the old tip. Uncommitted edits in this checkout are kept.
 - Status is in `~/.t3/custom-ui-sync.json`, the full output in `~/.t3/custom-ui-sync.log`.
 
-When it fails, the sidebar says "Custom UI update failed" and its Update button starts a chat with the error. Fix the cause on `custom-ui`, then run `node scripts/sync-custom-ui.mjs --retry`. A failure isn't retried on its own until there's a new commit or a newer T3 Code.
+A commit on `custom-ui` that isn't published yet gets published by the next run, so a fix for a failed sync goes live without another step.
+
+When it fails, the sidebar says "Custom UI update failed" and its Update button starts a chat with the error. Fix the cause on `custom-ui` and commit. The next run picks it up, or run `node scripts/sync-custom-ui.mjs --retry` to go now. A failure isn't retried on its own until there's a new commit or a newer T3 Code.
 
 To set up the task on a new PC:
 
