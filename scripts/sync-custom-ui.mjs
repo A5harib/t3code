@@ -67,21 +67,41 @@ function git(args, cwd) {
   }).trim();
 }
 
-/** Runs a command with its output going to the log. Throws with `label` when it fails. */
-function run(command, cwd, label) {
+const MINUTE = 60 * 1000;
+
+/** Runs a command with its output going to the log. Rejects with `label` when it fails or stalls. */
+function run(command, cwd, label, timeoutMs = 20 * MINUTE) {
   log(`$ ${command}  (in ${cwd})`);
   const fd = NodeFS.openSync(LOG_PATH, "a");
-  try {
-    const result = NodeChildProcess.spawnSync(command, {
+  return new Promise((resolve, reject) => {
+    const child = NodeChildProcess.spawn(command, {
       cwd,
       shell: true,
       windowsHide: true,
       stdio: ["ignore", fd, fd],
     });
-    if (result.status !== 0) throw new Error(label);
-  } finally {
-    NodeFS.closeSync(fd);
-  }
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      // shell: true puts cmd.exe in front, so end the whole tree, not just the shell.
+      NodeChildProcess.spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], {
+        windowsHide: true,
+      });
+    }, timeoutMs);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      NodeFS.closeSync(fd);
+      reject(new Error(`${label} ${error.message}`));
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      NodeFS.closeSync(fd);
+      if (timedOut)
+        reject(new Error(`${label} It stalled for ${Math.round(timeoutMs / MINUTE)} minutes.`));
+      else if (code !== 0) reject(new Error(label));
+      else resolve();
+    });
+  });
 }
 
 function takeLock() {
@@ -138,14 +158,23 @@ function rebase(fromTag, toTag) {
   }
 }
 
-function install() {
-  try {
-    run("vp install --frozen-lockfile", BUILD_DIR, "install");
-    return;
-  } catch {
-    log("The lockfile no longer matches. Installing without --frozen-lockfile.");
+async function install() {
+  // Two tries: a slow npm registry sometimes leaves the first one hanging.
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      await run(
+        "vp install --frozen-lockfile",
+        BUILD_DIR,
+        "The package install failed.",
+        30 * MINUTE,
+      );
+      return;
+    } catch (error) {
+      log(`Install attempt ${attempt}: ${error.message}`);
+    }
   }
-  run("vp install", BUILD_DIR, "vp install failed.");
+  log("Trying once more without --frozen-lockfile, in case the lockfile no longer matches.");
+  await run("vp install", BUILD_DIR, "The package install failed.", 30 * MINUTE);
   if (git(["status", "--porcelain", "pnpm-lock.yaml"], BUILD_DIR)) {
     git(
       ["commit", "-q", "-m", "chore(custom-ui): refresh the lockfile", "pnpm-lock.yaml"],
@@ -209,7 +238,7 @@ function push(repo, tip, newTip) {
   }
 }
 
-function main() {
+async function main() {
   NodeFS.mkdirSync(T3_DIR, { recursive: true });
   const retry = process.argv.includes("--retry");
   const repo = mainRepo();
@@ -238,15 +267,15 @@ function main() {
     rebase(fromTag, toTag);
 
     writeStatus({ state: "running", step: "install", ...common });
-    install();
+    await install();
 
     writeStatus({ state: "running", step: "checks", ...common });
-    run(
+    await run(
       "node --test scripts/custom-ui-bridge.test.mjs scripts/publish-custom-ui.test.mjs scripts/sync-custom-ui.test.mjs",
       BUILD_DIR,
       "The bridge tests failed.",
     );
-    run(
+    await run(
       "vp test run --project unit src/custom src/session-logic.test.ts",
       NodePath.join(BUILD_DIR, "apps", "web"),
       "The custom UI tests failed.",
@@ -254,7 +283,7 @@ function main() {
     updateDocs(fromTag, toTag);
 
     writeStatus({ state: "running", step: "build", ...common });
-    run("node scripts/publish-custom-ui.mjs", BUILD_DIR, "The build or publish failed.");
+    await run("node scripts/publish-custom-ui.mjs", BUILD_DIR, "The build or publish failed.");
 
     const newTip = git(["rev-parse", "HEAD"], BUILD_DIR);
     const notes = [moveBranch(repo, tip, newTip), push(repo, tip, newTip)].filter(Boolean);
@@ -276,5 +305,5 @@ function main() {
 }
 
 if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]).href) {
-  main();
+  await main();
 }
