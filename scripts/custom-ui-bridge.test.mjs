@@ -2,12 +2,14 @@ import * as NodeAssert from "node:assert/strict";
 import * as NodeTest from "node:test";
 import {
   agentsFromTabs,
+  claudeProfilesFromSettings,
   computeNextLinkedInSlot,
   countDaemonStarts,
   createBridgeServer,
   extractLatestSkipRateFromReviewMarkdown,
   isAllowedOrigin,
   parseCsv,
+  selectClaudeAccounts,
   sortProfilesByUse,
   surfErrorText,
 } from "./custom-ui-bridge.mjs";
@@ -142,3 +144,66 @@ NodeTest.test(
     }
   },
 );
+
+NodeTest.test("limits show only Claude profiles that T3 enables and that are signed in", () => {
+  const profiles = claudeProfilesFromSettings({
+    providerInstances: {
+      claudeAgent_personal: {
+        driver: "claudeAgent",
+        displayName: "Personal",
+        accentColor: "#dc2626",
+        enabled: true,
+      },
+      claudeAgent: { driver: "claudeAgent", displayName: "Work", accentColor: "#ff6f00" },
+      claudeAgent_claudia: {
+        driver: "claudeAgent",
+        displayName: "Claudia",
+        accentColor: "#009c3d",
+      },
+      claudeAgent_old: { driver: "claudeAgent", displayName: "Old", enabled: false },
+      codex: { driver: "codex", enabled: true },
+    },
+  });
+  NodeAssert.deepEqual(
+    profiles.map((p) => p.instanceId),
+    ["claudeAgent_personal", "claudeAgent", "claudeAgent_claudia"],
+  );
+
+  const accounts = [
+    { id: "work", label: "Work", sessionPct: 0, weeklyPct: 100, fetchError: null },
+    {
+      id: "personal",
+      label: "Personal",
+      sessionPct: 12,
+      weeklyPct: 90,
+      fetchError: "Not logged in",
+    },
+    {
+      id: "claudia",
+      instanceId: "claudeAgent_claudia",
+      sessionPct: 6,
+      weeklyPct: 50,
+      fetchError: null,
+    },
+    { id: "old", label: "Old", sessionPct: 1, weeklyPct: 1, fetchError: null },
+  ];
+  const shown = selectClaudeAccounts(accounts, profiles);
+  NodeAssert.deepEqual(
+    shown.map((a) => [a.id, a.label, a.color]),
+    [
+      ["work", "Work", "#ff6f00"],
+      ["claudia", "Claudia", "#009c3d"],
+    ],
+  );
+
+  // Unreadable settings still hide signed-out accounts.
+  NodeAssert.deepEqual(
+    selectClaudeAccounts(accounts, null).map((a) => a.id),
+    ["work", "claudia", "old"],
+  );
+  // T3 runs the default instance even when settings leave it out.
+  NodeAssert.deepEqual(
+    claudeProfilesFromSettings({ providerInstances: {} }).map((p) => p.instanceId),
+    ["claudeAgent"],
+  );
+});

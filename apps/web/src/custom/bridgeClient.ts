@@ -5,6 +5,8 @@ export const CUSTOM_BRIDGE_URL = "http://127.0.0.1:47391";
 export interface ClaudeAccountUsage {
   readonly id: string;
   readonly label?: string;
+  /** The profile's accent color from T3's settings. */
+  readonly color?: string | null;
   readonly plan?: string;
   readonly sessionPct: number | null;
   readonly resetsAt?: string | null;

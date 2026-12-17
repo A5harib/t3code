@@ -67,7 +67,8 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
   const [refreshing, setRefreshing] = useState(false);
 
   const data = previewData ?? polled.data;
-  const accounts = data?.accounts.slice(0, 3) ?? [];
+  // The bridge sends only the Claude profiles T3 has enabled and that are signed in.
+  const accounts = data?.accounts ?? [];
   if (accounts.length === 0) return null;
 
   const refresh = async () => {
@@ -81,10 +82,16 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
   };
 
   return (
-    <div data-custom-limits-strip="ready" className="grid w-full grid-cols-3">
+    <div
+      data-custom-limits-strip="ready"
+      className="grid w-full"
+      // Three slots at minimum, so one or two accounts keep the same spacing as three.
+      style={{ gridTemplateColumns: `repeat(${Math.max(3, accounts.length)}, minmax(0, 1fr))` }}
+    >
       {accounts.map((account) => {
         const meta = resolveAccountMeta(account.id);
         const name = account.label || meta.label;
+        const color = account.color || meta.color;
         // The number is the 5-hour session. The week is the inner ring and the tooltip.
         const left = percentLeft(account.sessionPct);
         const low = left !== null && left <= LOW_PCT;
@@ -114,7 +121,7 @@ export function LimitsStrip({ previewData }: { readonly previewData?: ClaudeLimi
                 (refreshing || data?.stale) && "opacity-60",
               )}
             >
-              <UsageRings account={account} color={meta.color} />
+              <UsageRings account={account} color={color} />
               {left === null ? "?" : `${left}%`}
             </button>
           </Tip>

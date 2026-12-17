@@ -22,6 +22,7 @@ const PATHS = {
   pidFile: NodePath.join(HOME, ".t3", "custom-ui-bridge.pid"),
   claudeLive: NodePath.join(HOME, ".claude", "claude-usage-live.json"),
   claudeRefreshFlag: NodePath.join(HOME, ".claude", "claude-usage-refresh.flag"),
+  t3Settings: NodePath.join(HOME, ".t3", "userdata", "settings.json"),
   surfExe: NodePath.join(HOME, ".local", "bin", "surf.EXE"),
   surfHomes: [
     process.env.SURF_HOME || null,
@@ -355,11 +356,46 @@ export function sortProfilesByUse(profiles) {
   );
 }
 
+/** The Claude profiles T3 has enabled, in its settings order. Null when the settings can't be read. */
+export function claudeProfilesFromSettings(settings) {
+  const instances = settings?.providerInstances;
+  if (!instances || typeof instances !== "object") return null;
+  // T3 runs its default Claude instance even when settings never mention it.
+  const all = instances.claudeAgent
+    ? instances
+    : { claudeAgent: { driver: "claudeAgent", displayName: "Work" }, ...instances };
+  return Object.entries(all)
+    .filter(([, inst]) => inst?.driver === "claudeAgent" && inst.enabled !== false)
+    .map(([instanceId, inst]) => ({
+      instanceId,
+      label: inst.displayName || instanceId,
+      color: inst.accentColor || null,
+    }));
+}
+
+/** Keep only accounts that are signed in and still enabled in T3, with T3's name and color. */
+export function selectClaudeAccounts(accounts, profiles) {
+  const signedIn = accounts.filter((a) => a && a.fetchError !== "Not logged in");
+  if (!profiles) return signedIn;
+  return profiles.flatMap((profile) => {
+    const account = signedIn.find((a) =>
+      a.instanceId
+        ? a.instanceId === profile.instanceId
+        : String(a.id).toLowerCase() === profile.label.toLowerCase(),
+    );
+    if (!account) return [];
+    return [{ ...account, label: profile.label, color: profile.color ?? account.color ?? null }];
+  });
+}
+
 function readClaudeLimits() {
   const stat = safeStat(PATHS.claudeLive);
   const data = safeReadJson(PATHS.claudeLive);
   const fileMtime = stat ? stat.mtimeMs : null;
-  const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
+  const accounts = selectClaudeAccounts(
+    Array.isArray(data?.accounts) ? data.accounts : [],
+    claudeProfilesFromSettings(safeReadJson(PATHS.t3Settings)),
+  );
   const stale = fileMtime ? Date.now() - fileMtime > 15 * 60 * 1000 : true;
   return { accounts, fileMtime, stale };
 }
