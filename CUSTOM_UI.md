@@ -1,6 +1,6 @@
 # Custom UI for T3 Code Nightly
 
-A small layer on top of `v0.1.17-nightly.20261214.6214`. The code lives in `apps/web/src/custom/`, and the places that hook into upstream files are marked `[custom-ui]`. It sets no colors, so your theme stays as it is.
+A small layer on top of a T3 Code nightly release. `git describe --tags --abbrev=0 custom-ui` names which one. The code lives in `apps/web/src/custom/`, and the places that hook into upstream files are marked `[custom-ui]`. It sets no colors, so your theme stays as it is.
 
 ## Turn it on
 

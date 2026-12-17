@@ -177,23 +177,9 @@ async function install() {
       log(`Install attempt ${attempt}: ${error.message}`);
     }
   }
-  log("Trying once more without --frozen-lockfile, in case the lockfile no longer matches.");
-  await run(INSTALL, BUILD_DIR, "The package install failed.", 30 * MINUTE);
-  if (git(["status", "--porcelain", "pnpm-lock.yaml"], BUILD_DIR)) {
-    git(
-      ["commit", "-q", "-m", "chore(custom-ui): refresh the lockfile", "pnpm-lock.yaml"],
-      BUILD_DIR,
-    );
-  }
-}
-
-function updateDocs(fromTag, toTag) {
-  const doc = NodePath.join(BUILD_DIR, "CUSTOM_UI.md");
-  const text = NodeFS.readFileSync(doc, "utf8");
-  const next = text.split(`\`${fromTag}\``).join(`\`${toTag}\``);
-  if (next === text) return;
-  NodeFS.writeFileSync(doc, next);
-  git(["commit", "-q", "-m", `docs(custom-ui): built on ${toTag}`, "CUSTOM_UI.md"], BUILD_DIR);
+  throw new Error(
+    "The package install failed twice. If the lockfile no longer matches, run `vp install` in the repo and commit pnpm-lock.yaml.",
+  );
 }
 
 /** Moves custom-ui to the new commits without touching uncommitted edits in the main checkout. */
@@ -284,7 +270,6 @@ async function main() {
       NodePath.join(BUILD_DIR, "apps", "web"),
       "The custom UI tests failed.",
     );
-    updateDocs(fromTag, toTag);
 
     writeStatus({ state: "running", step: "build", ...common });
     await run("node scripts/publish-custom-ui.mjs", BUILD_DIR, "The build or publish failed.");
