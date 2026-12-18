@@ -13,7 +13,7 @@ import { useProjects } from "~/state/entities";
 import { startCustomUiSync, useCustomUiSync, type CustomUiSyncStatus } from "./bridgeClient";
 import { SyncIcon, Tip } from "./icons";
 
-const REPO = "C:\\Users\\WorkHorizon\\Desktop\\html\\t3code-custom";
+const REPO = "~/Desktop/html/t3code-custom";
 
 /** True once T3 Code is newer than the release this frontend was built from. */
 export function isCustomUiBehind(builtFor: string, installed: string | null | undefined): boolean {

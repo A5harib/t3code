@@ -28,12 +28,28 @@ const PATHS = {
   surfHomes: [
     process.env.SURF_HOME || null,
     process.env.LOCALAPPDATA ? NodePath.join(process.env.LOCALAPPDATA, "surf") : null,
+    NodePath.join(HOME, ".surf"),
     "C:\\Users\\WorkHorizon\\Desktop\\html\\cli\\home",
   ].filter(Boolean),
-  linkedinRoot: "C:\\Users\\WorkHorizon\\Desktop\\ashariblinkedin",
-  moxelRoot: "C:\\Users\\WorkHorizon\\Desktop\\html\\next\\five-times",
-  blinkedRoot: "C:\\Users\\WorkHorizon\\Desktop\\blinked\\blinked-content",
+  // Each PC keeps these projects in a different place: the first folder that exists wins.
+  linkedinRoot: firstExisting(process.env.T3_CUSTOM_LINKEDIN_ROOT, [
+    "C:\\Users\\WorkHorizon\\Desktop\\ashariblinkedin",
+    NodePath.join(HOME, ".t3", "projects", "ashariblinkedin"),
+  ]),
+  moxelRoot: firstExisting(process.env.T3_CUSTOM_MOXEL_ROOT, [
+    "C:\\Users\\WorkHorizon\\Desktop\\html\\next\\five-times",
+    NodePath.join(HOME, "Desktop", "html", "next", "moxel"),
+  ]),
+  blinkedRoot: firstExisting(process.env.T3_CUSTOM_BLINKED_ROOT, [
+    "C:\\Users\\WorkHorizon\\Desktop\\blinked\\blinked-content",
+    NodePath.join(HOME, "Desktop", "blinked", "blinked-content"),
+  ]),
 };
+
+function firstExisting(override, candidates) {
+  if (override) return override;
+  return candidates.find((candidate) => NodeFS.existsSync(candidate)) ?? candidates[0];
+}
 
 export const SYNC_TASK = "T3 custom UI sync";
 
