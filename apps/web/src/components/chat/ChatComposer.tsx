@@ -272,6 +272,7 @@ import {
 } from "~/lib/composerContextRecords";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
 import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
+import { LinkTriageSlot } from "~/custom/slots"; // [custom-ui]
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
@@ -432,6 +433,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
+  replacePrompt?: (text: string) => void; // [custom-ui]
   addDroppedFiles: (files: File[]) => void;
   readonly acceptsNewAttachments: boolean;
   /**
@@ -4827,6 +4829,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger.click();
       },
       compactContext: compactThreadContextStable,
+      // [custom-ui]
+      replacePrompt: (text: string) =>
+        applyPromptReplacementStable(0, promptRef.current.length, text, {
+          expandedCursorAfterReplace: text.length,
+        }),
       isModelPickerOpen: modelPickerOpen.getState,
       isVoiceInputActive: () => voiceInputActive,
       requestStop: () => {
@@ -5406,6 +5413,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerAttachmentMediaRow}
                 {composerAttachmentFileList}
               </div>
+
+              <LinkTriageSlot /* [custom-ui] */
+                prompt={prompt}
+                hidden={isComposerCollapsedMobile}
+                onApplyPrompt={(text) =>
+                  applyPromptReplacementStable(0, promptRef.current.length, text)
+                }
+              />
 
               <div
                 className={cn(

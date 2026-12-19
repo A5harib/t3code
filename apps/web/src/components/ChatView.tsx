@@ -412,6 +412,7 @@ import {
   ThreadPanelHeaderControl,
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
+import { FanOutBoardSlot, StarDriftSlot, SurfDockSlot } from "../custom/slots"; // [custom-ui]
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
@@ -4285,6 +4286,12 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        <FanOutBoardSlot /* [custom-ui] */
+          environmentId={activeThread.environmentId}
+          threadId={activeThread.id}
+          composerRef={composerRef}
+        />
+
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4336,6 +4343,7 @@ export default function ChatView(props: ChatViewProps) {
               }}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
+              <StarDriftSlot /* [custom-ui] */ />
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadTimeline
                   turnNavigationRef={turnNavigationRef}
@@ -4521,6 +4529,7 @@ export default function ChatView(props: ChatViewProps) {
                       threadRef={activeThreadRef}
                       onOpenThread={onOpenRelatedThreadStable}
                     />
+                    <SurfDockSlot messages={timelineMessages} /* [custom-ui] */ />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
