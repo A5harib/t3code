@@ -190,6 +190,7 @@ import {
 import type { SidebarThreadSummary } from "../types";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { cn } from "~/lib/utils";
+import { SidebarTodaySlot } from "~/custom/slots"; // [custom-ui]
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
@@ -3804,6 +3805,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
+          <SidebarTodaySlot hidden={isSearchingThreads} /* [custom-ui] */ />
           {showRecentSearches ? (
             <>
               <ul

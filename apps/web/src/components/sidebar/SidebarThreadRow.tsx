@@ -126,6 +126,7 @@ import {
   setFileDragActive,
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
+import { ThreadStallSlot } from "~/custom/slots"; // [custom-ui]
 import {
   ThreadLinkedIssueBadgeControl,
   ThreadPullRequestBadgeControl,
@@ -2010,6 +2011,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
+            <ThreadStallSlot thread={thread} status={status} /* [custom-ui] */ />
             {pinIndicator}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
@@ -2234,6 +2236,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the
                   label for the wider row controls. */}
+              <ThreadStallSlot thread={thread} status={status} /* [custom-ui] */ />
               {pinIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}

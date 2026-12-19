@@ -1,5 +1,6 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
+import { isHiddenNotice } from "./custom/hiddenNotices"; // [custom-ui]
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import {
   type AssetResource,
@@ -664,6 +665,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
+    if (isHiddenNotice(item)) continue; // [custom-ui]
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&

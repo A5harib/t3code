@@ -54,6 +54,7 @@ import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ChatHeaderSlot } from "~/custom/slots"; // [custom-ui]
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -454,6 +455,12 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      <ChatHeaderSlot /* [custom-ui] */
+        environmentId={activeThreadEnvironmentId}
+        threadId={activeThreadId}
+        projectName={activeProjectName ?? activeProject?.title}
+        workspaceRoot={activeProjectCwd}
+      />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );
