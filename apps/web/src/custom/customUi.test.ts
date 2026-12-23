@@ -15,6 +15,7 @@ import { detectProjectTickerKind } from "./ProjectHeaderTicker";
 import { computeStallMinutes, STALL_THRESHOLD_MS } from "./SidebarThreadEnhancements";
 import { resolveSurfProfile } from "./SurfFooterPill";
 import { extractApprovalUrlsFromText } from "./SurfInlineDock";
+import { mainLimitWindows } from "./ThreadLimits";
 
 describe("accountPalette", () => {
   it("matches the account colors in settings.json and falls back to work", () => {
@@ -32,6 +33,15 @@ describe("isCustomUiBehind", () => {
     expect(isCustomUiBehind(built, built)).toBe(false);
     expect(isCustomUiBehind(built, "0.1.16-nightly.20261208.5927")).toBe(false);
     expect(isCustomUiBehind(built, null)).toBe(false);
+  });
+});
+
+describe("mainLimitWindows", () => {
+  it("keeps Claude to the session and the week, and leaves other providers alone", () => {
+    const windows = ["five_hour", "seven_day", "seven_day_opus"].map((id) => ({ id }));
+    expect(mainLimitWindows("claudeAgent", windows)).toEqual(windows.slice(0, 2));
+    expect(mainLimitWindows("claudeAgent", windows.slice(2))).toEqual(windows.slice(2));
+    expect(mainLimitWindows("antigravity", windows)).toEqual(windows);
   });
 });
 

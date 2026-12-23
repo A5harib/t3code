@@ -5,7 +5,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { Component, type ReactNode, type RefObject } from "react";
+import { Component, type ComponentProps, type ReactNode, type RefObject } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
@@ -19,6 +19,7 @@ import { SurfInlineDock } from "./SurfInlineDock";
 import { ProjectHeaderTicker } from "./ProjectHeaderTicker";
 import { computeStallMinutes, StallBadge, useMinuteTick } from "./SidebarThreadEnhancements";
 import { SurfFooterPill } from "./SurfFooterPill";
+import { ThreadLimits } from "./ThreadLimits";
 import { TodayPanel } from "./TodayPanel";
 
 /** A custom panel that throws hides itself instead of taking the upstream screen down with it. */
@@ -159,6 +160,15 @@ export function FanOutBoardSlot(props: Parameters<typeof FanOutBoard>[0]) {
   return (
     <CustomSlot>
       <FanOutBoard {...props} />
+    </CustomSlot>
+  );
+}
+
+/** Session and weekly limits as plain bars in the thread details card, instead of a dropdown. */
+export function ThreadLimitsSlot(props: ComponentProps<typeof ThreadLimits>) {
+  return (
+    <CustomSlot>
+      <ThreadLimits {...props} />
     </CustomSlot>
   );
 }
