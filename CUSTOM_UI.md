@@ -26,6 +26,7 @@ Pick the published folder, never `apps/web/dist`. A build empties `dist` while t
 | Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes                        | `SidebarThreadEnhancements.tsx`       |
 | Chat header        | LinkedIn quota and Moxel reel stats in their projects                                    | `ProjectHeaderTicker.tsx`             |
 | Chat header        | Child thread count, list and "sum up" button                                             | `FanOutBoard.tsx`                     |
+| Thread details     | Session and weekly limits as two plain bars with a pace marker, instead of a dropdown    | `ThreadLimits.tsx`                    |
 | Above the composer | Surf live view and approval cards                                                        | `SurfInlineDock.tsx`                  |
 | Composer           | Four quick prompts when the text has an X or GitHub link                                 | `LinkTriageChips.tsx`                 |
 | Chat               | Star drift background                                                                    | `StarDrift.tsx`, `starDriftEngine.ts` |
