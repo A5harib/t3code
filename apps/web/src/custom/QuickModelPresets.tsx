@@ -1,20 +1,14 @@
 /* oxlint-disable t3code/no-untranslated-copy -- personal custom UI layer */
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import {
-  FlameIcon,
-  RotateCcwIcon,
-  ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  ZapIcon,
-} from "lucide-react";
+import { FlameIcon, RotateCcwIcon, ShieldCheckIcon, ZapIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useComposerDraftStore, type ComposerThreadTarget } from "~/composerDraftStore";
 import type { ChatComposerProps } from "~/components/chat/ChatComposer";
 import { useApplyThreadModelPick } from "~/components/chat/useApplyThreadModelPick";
 import { Button } from "~/components/ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
+import { Popover, PopoverPopup } from "~/components/ui/popover";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import type { AppModelOption } from "~/modelSelection";
@@ -263,6 +257,7 @@ export function QuickModelPresets(props: QuickModelPresetsProps) {
   } = props;
 
   const [open, setOpen] = useState(false);
+  const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
   const preferences = useModelPresetsPreferences();
   const applyThreadModelPick = useApplyThreadModelPick();
 
@@ -338,105 +333,92 @@ export function QuickModelPresets(props: QuickModelPresetsProps) {
   if (candidates.length === 0) return null;
 
   return (
-    <div
-      data-custom-ui="quick-model-presets"
-      className="inline-flex shrink-0 items-center rounded-md border border-border/60 bg-background/40 p-0.5"
-    >
-      <Tip label={`Fast: ${formatPresetSummary(fastPreset)} (Alt+1, Alt+Q to toggle)`}>
-        <button
-          type="button"
-          disabled={disabled || !fastPreset}
-          onClick={() => applyPreset(fastPreset)}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            setOpen(true);
-          }}
-          className={cn(
-            "inline-flex items-center gap-1 rounded px-1.5 transition-colors disabled:opacity-50",
-            compact ? "h-5 text-2xs" : "h-6 text-xs",
-            isFastActive
-              ? "bg-accent font-medium text-foreground"
-              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-          )}
+    <Popover open={open} onOpenChange={setOpen}>
+      <div
+        ref={setPanelEl}
+        data-custom-ui="quick-model-presets"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setOpen(true);
+        }}
+        className="inline-flex shrink-0 items-center rounded-md border border-border/60 bg-background/40 p-0.5"
+      >
+        <Tip
+          label={`Fast: ${formatPresetSummary(fastPreset)} (Alt+1, Alt+Q to toggle, right-click to configure)`}
         >
-          <ZapIcon className="size-3 shrink-0" />
-          {!compact ? <span>Fast</span> : null}
-        </button>
-      </Tip>
+          <button
+            type="button"
+            aria-label={`Fast model: ${formatPresetSummary(fastPreset)}`}
+            disabled={disabled || !fastPreset}
+            onClick={() => applyPreset(fastPreset)}
+            className={cn(
+              "inline-flex items-center justify-center rounded px-1.5 transition-colors disabled:opacity-50",
+              compact ? "h-5" : "h-6",
+              isFastActive
+                ? "bg-accent font-medium text-foreground"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+            )}
+          >
+            <ZapIcon className="size-3.5 shrink-0" />
+          </button>
+        </Tip>
 
-      <Tip label={`Heavy: ${formatPresetSummary(heavyPreset)} (Alt+2, Alt+Q to toggle)`}>
-        <button
-          type="button"
-          disabled={disabled || !heavyPreset}
-          onClick={() => applyPreset(heavyPreset)}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            setOpen(true);
-          }}
-          className={cn(
-            "inline-flex items-center gap-1 rounded px-1.5 transition-colors disabled:opacity-50",
-            compact ? "h-5 text-2xs" : "h-6 text-xs",
-            isHeavyActive
-              ? "bg-accent font-medium text-foreground"
-              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-          )}
+        <Tip
+          label={`Heavy: ${formatPresetSummary(heavyPreset)} (Alt+2, Alt+Q to toggle, right-click to configure)`}
         >
-          <FlameIcon className="size-3 shrink-0" />
-          {!compact ? <span>Heavy</span> : null}
-        </button>
-      </Tip>
+          <button
+            type="button"
+            aria-label={`Heavy model: ${formatPresetSummary(heavyPreset)}`}
+            disabled={disabled || !heavyPreset}
+            onClick={() => applyPreset(heavyPreset)}
+            className={cn(
+              "inline-flex items-center justify-center rounded px-1.5 transition-colors disabled:opacity-50",
+              compact ? "h-5" : "h-6",
+              isHeavyActive
+                ? "bg-accent font-medium text-foreground"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+            )}
+          >
+            <FlameIcon className="size-3.5 shrink-0" />
+          </button>
+        </Tip>
+      </div>
 
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              aria-label="Configure Fast and Heavy model presets"
-              className={cn(
-                "inline-flex items-center justify-center rounded px-1 text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground",
-                compact ? "h-5" : "h-6",
-              )}
-            >
-              <SlidersHorizontalIcon className="size-3" />
-            </button>
-          }
-        />
-        <PopoverPopup side="top" align="end" className="w-80">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-medium text-foreground">Quick model presets</div>
-                <div className="text-2xs text-muted-foreground">
-                  Gemini and Claude models, updated live from your catalog.
-                </div>
+      <PopoverPopup anchor={panelEl} side="top" align="end" className="w-80">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-medium text-foreground">Quick model presets</div>
+              <div className="text-2xs text-muted-foreground">
+                Gemini and Claude models, updated live from your catalog.
               </div>
-              <kbd className="shrink-0 rounded border border-border/80 bg-muted/40 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
-                Alt+Q
-              </kbd>
             </div>
-
-            <PresetSlotEditor
-              slot="fast"
-              title="Fast"
-              shortcutLabel="Alt+1"
-              preset={fastPreset}
-              candidates={candidates}
-              currentSelection={selectedModelSelection}
-              onApplyPreset={applyPreset}
-            />
-
-            <PresetSlotEditor
-              slot="heavy"
-              title="Heavy"
-              shortcutLabel="Alt+2"
-              preset={heavyPreset}
-              candidates={candidates}
-              currentSelection={selectedModelSelection}
-              onApplyPreset={applyPreset}
-            />
+            <kbd className="shrink-0 rounded border border-border/80 bg-muted/40 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
+              Alt+Q
+            </kbd>
           </div>
-        </PopoverPopup>
-      </Popover>
-    </div>
+
+          <PresetSlotEditor
+            slot="fast"
+            title="Fast"
+            shortcutLabel="Alt+1"
+            preset={fastPreset}
+            candidates={candidates}
+            currentSelection={selectedModelSelection}
+            onApplyPreset={applyPreset}
+          />
+
+          <PresetSlotEditor
+            slot="heavy"
+            title="Heavy"
+            shortcutLabel="Alt+2"
+            preset={heavyPreset}
+            candidates={candidates}
+            currentSelection={selectedModelSelection}
+            onApplyPreset={applyPreset}
+          />
+        </div>
+      </PopoverPopup>
+    </Popover>
   );
 }
