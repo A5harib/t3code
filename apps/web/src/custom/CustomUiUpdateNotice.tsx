@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { useProjects } from "~/state/entities";
-import { startCustomUiSync, useCustomUiSync, type CustomUiSyncStatus } from "./bridgeClient";
+import { startCustomUiSync, useCustomUiSync } from "./bridgeClient";
 import { SyncIcon, Tip } from "./icons";
 
 const REPO = "~/Desktop/html/t3code-custom";
@@ -37,18 +37,6 @@ export function buildUpdatePrompt(builtFor: string, installed: string, error?: s
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-const STEP_LABELS: Record<NonNullable<CustomUiSyncStatus["step"]>, string> = {
-  rebase: "Rebasing onto the new release",
-  overlay: "Adding the custom files to the new release",
-  install: "Installing packages",
-  checks: "Running the checks",
-  build: "Building",
-};
-
-function shortVersion(version: string): string {
-  return version.replace(/-nightly\.\d+\./, " build ");
 }
 
 function UpdateButton({
@@ -145,17 +133,6 @@ export function CustomUiUpdateNotice() {
     );
   }
 
-  const step = status?.state === "running" && status.step ? STEP_LABELS[status.step] : "Starting";
-  return (
-    <Tip label={`${step} for ${shortVersion(installed)}. T3 Code reloads once when it's done.`}>
-      <div
-        role="status"
-        data-custom-ui-update="running"
-        className="flex h-7 items-center gap-2 ps-2 text-sm text-muted-foreground"
-      >
-        <SyncIcon className="shrink-0 animate-spin" />
-        <span className="min-w-0 flex-1 truncate">Updating custom UI</span>
-      </div>
-    </Tip>
-  );
+  // Silent while syncing in the background so the sidebar stays clean.
+  return null;
 }

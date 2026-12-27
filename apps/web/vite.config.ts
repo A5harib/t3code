@@ -72,6 +72,7 @@ const sourcemapEnv = process.env.T3CODE_WEB_SOURCEMAP?.trim().toLowerCase();
 // `vp run dev --share --built` rebuilds on every change. The license manifest
 // is about 2 s of each build, and nothing in that mode reads it.
 const builtDev = process.env.T3CODE_BUILT_DEV === "1";
+const customUiFast = process.env.T3CODE_CUSTOM_UI_FAST === "1"; // [custom-ui]
 
 const bundledDevEnv = process.env.T3CODE_BUNDLED_DEV?.trim().toLowerCase();
 const bundledDev = bundledDevEnv === "1" || bundledDevEnv === "true";
@@ -442,7 +443,7 @@ export default defineConfig(({ command, mode }) => {
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
-      builtDev
+      builtDev || customUiFast // [custom-ui]
         ? undefined
         : thirdPartyLicensesPlugin({
             bundleName: "web",
@@ -455,7 +456,7 @@ export default defineConfig(({ command, mode }) => {
           }),
       tanstackRouter({ autoCodeSplitting: true }),
       // Precompute before React Compiler, without loading GT's compiler in dev or tests (generaltranslation/gt#3093).
-      command === "build"
+      command === "build" && !customUiFast // [custom-ui]
         ? import("@generaltranslation/compiler").then(({ vite }) => vite())
         : undefined,
       react({ compiler: true }),

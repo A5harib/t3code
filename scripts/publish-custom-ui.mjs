@@ -105,6 +105,10 @@ function build(version) {
   const { VITE_HTTP_URL: _http, VITE_WS_URL: _ws, ...env } = process.env;
   // package.json holds the last stable version, and the app shows a mismatch banner for that.
   env.APP_VERSION = version;
+  // Skip sourcemaps (publish strips .map files anyway), multi-locale GT transform, and license
+  // manifest generation so custom UI builds finish in ~20s instead of ~85s.
+  env.T3CODE_WEB_SOURCEMAP = "0";
+  env.T3CODE_CUSTOM_UI_FAST = "1";
   // The release's own vite-plus, so a global `vp` of another version can't break the build.
   const bin = NodePath.join(WEB, "node_modules", ".bin");
   const local = ["vp.cmd", "vp"].map((name) => NodePath.join(bin, name)).find(NodeFS.existsSync);

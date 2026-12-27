@@ -20,6 +20,7 @@ import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { cn } from "~/lib/utils";
+import { ModelPresetsSlot } from "~/custom/slots"; // [custom-ui]
 import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -271,6 +272,18 @@ export function ComposerControlsBar(props: {
   ) : (
     <>
       {composerModelPicker}
+      <ModelPresetsSlot /* [custom-ui] */
+        routeKind={routeKind}
+        routeThreadRef={routeThreadRef}
+        draftId={draftId}
+        selectedModelSelection={selectedModelSelection}
+        providerInstanceEntries={providerInstanceEntries}
+        modelOptionsByInstance={modelOptionsByInstance}
+        onProviderModelSelect={onProviderModelSelect}
+        getModelDisabledReason={getModelDisabledReason}
+        disabled={providerCatalogPending || isSendBusy}
+        compact={composerControlsCollapsed}
+      />
 
       <>
         {restingBlockDefs.map((def, index) => {

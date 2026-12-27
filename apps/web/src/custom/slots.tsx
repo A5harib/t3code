@@ -3,7 +3,7 @@
 // The less upstream code a hook names, the less a T3 Code update can break it.
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useRouter } from "@tanstack/react-router";
 import { Component, type ComponentProps, type ReactNode, type RefObject } from "react";
 
@@ -14,6 +14,7 @@ import { CustomUiUpdateNotice } from "./CustomUiUpdateNotice";
 import { FanOutBoardPanel, FanOutHeaderPill } from "./FanOutBoard";
 import { LimitsStrip } from "./LimitsStrip";
 import { LinkTriageChips } from "./LinkTriageChips";
+import { QuickModelPresets, type QuickModelPresetsProps } from "./QuickModelPresets";
 import { StarDrift } from "./StarDrift";
 import { SurfInlineDock } from "./SurfInlineDock";
 import { ProjectHeaderTicker } from "./ProjectHeaderTicker";
@@ -202,6 +203,15 @@ export function LinkTriageSlot(props: {
   return (
     <CustomSlot>
       <LinkTriageChips prompt={props.prompt} onApplyPrompt={props.onApplyPrompt} />
+    </CustomSlot>
+  );
+}
+
+/** Fast and Heavy model quick-switcher pills and preset popover beside the model picker. */
+export function ModelPresetsSlot(props: QuickModelPresetsProps) {
+  return (
+    <CustomSlot>
+      <QuickModelPresets {...props} />
     </CustomSlot>
   );
 }

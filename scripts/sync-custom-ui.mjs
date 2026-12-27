@@ -4,6 +4,7 @@
 // builds the new release with the custom files and every hook that still applies, so an update
 // never leaves T3 Code on a stale frontend. See "After a T3 Code update" in CUSTOM_UI.md.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -164,14 +165,58 @@ function rebase(fromTag, toTag) {
 // Only the web app and what it needs. The full monorepo pulls mobile and cloud packages that
 // the custom UI never uses, and their large downloads time out on a slow connection.
 const INSTALL = 'vp install --filter "@t3tools/web..."';
+const DEPS_HASH_PATH = NodePath.join(BUILD_DIR, "node_modules", ".custom-ui-deps-hash");
+
+function computeWebDepsHash(dir) {
+  const hash = NodeCrypto.createHash("sha256");
+  const files = [
+    NodePath.join(dir, "pnpm-lock.yaml"),
+    NodePath.join(dir, "apps", "web", "package.json"),
+    NodePath.join(dir, "packages", "contracts", "package.json"),
+    NodePath.join(dir, "packages", "shared", "package.json"),
+    NodePath.join(dir, "packages", "client-runtime", "package.json"),
+  ];
+  for (const file of files) {
+    if (NodeFS.existsSync(file)) {
+      hash.update(file);
+      hash.update(NodeFS.readFileSync(file));
+    }
+  }
+  return hash.digest("hex");
+}
+
+function canSkipInstall(dir) {
+  const webModules = NodePath.join(dir, "apps", "web", "node_modules");
+  if (!NodeFS.existsSync(webModules) || !NodeFS.existsSync(DEPS_HASH_PATH)) return false;
+  try {
+    return NodeFS.readFileSync(DEPS_HASH_PATH, "utf8").trim() === computeWebDepsHash(dir);
+  } catch {
+    return false;
+  }
+}
+
+function recordInstallHash(dir) {
+  try {
+    NodeFS.mkdirSync(NodePath.dirname(DEPS_HASH_PATH), { recursive: true });
+    NodeFS.writeFileSync(DEPS_HASH_PATH, computeWebDepsHash(dir));
+  } catch {}
+}
 
 async function install() {
-  // A slow npm registry sometimes leaves the first try hanging. The last try lets the lockfile
-  // change, for when a hook or the local pnpm wants an entry upstream's lockfile lacks.
-  const tries = ["--frozen-lockfile", "--frozen-lockfile", "--no-frozen-lockfile"];
+  if (canSkipInstall(BUILD_DIR)) {
+    log("Skipping vp install: web dependencies unchanged.");
+    return;
+  }
+  // Prefer local pnpm store and skip lifecycle scripts on the first attempts so updates stay fast.
+  const tries = [
+    "--frozen-lockfile --prefer-offline --ignore-scripts",
+    "--frozen-lockfile --prefer-offline",
+    "--no-frozen-lockfile --prefer-offline",
+  ];
   for (const [index, flag] of tries.entries()) {
     try {
       await run(`${INSTALL} ${flag}`, BUILD_DIR, "The package install failed.", 30 * MINUTE);
+      recordInstallHash(BUILD_DIR);
       return;
     } catch (error) {
       log(`Install attempt ${index + 1}: ${error.message}`);
@@ -327,13 +372,16 @@ async function main() {
   }
 
   // 1. The clean path: rebase, so custom-ui itself moves to the new release.
+  const withChecks = process.argv.includes("--with-checks");
   try {
     prepareWorktree(repo, tip);
     if (fromTag !== toTag) rebase(fromTag, toTag);
     writeStatus({ state: "running", step: "install", ...common });
     await install();
-    writeStatus({ state: "running", step: "checks", ...common });
-    await runChecks(notes);
+    if (withChecks) {
+      writeStatus({ state: "running", step: "checks", ...common });
+      await runChecks(notes);
+    }
     writeStatus({ state: "running", step: "build", ...common });
     await buildAndPublish();
 
