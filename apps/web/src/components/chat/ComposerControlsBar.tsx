@@ -273,6 +273,7 @@ export function ComposerControlsBar(props: {
     <>
       {composerModelPicker}
       <ModelPresetsSlot /* [custom-ui] */
+        environmentId={environmentId}
         routeKind={routeKind}
         routeThreadRef={routeThreadRef}
         draftId={draftId}

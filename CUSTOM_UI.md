@@ -16,21 +16,22 @@ Pick the published folder, never `apps/web/dist`. A build empties `dist` while t
 
 ## What it adds
 
-| Where              | What                                                                                     | File                                  |
-| ------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------- |
-| Sidebar footer     | Notice with an Update button when T3 Code is newer than this build                       | `CustomUiUpdateNotice.tsx`            |
-| Sidebar footer     | Open Surf button, with a profile menu sorted by most used                                | `SurfFooterPill.tsx`                  |
-| Sidebar footer     | Claude session usage left per account, with the week as the inner ring. Click to refresh | `LimitsStrip.tsx`                     |
-| Sidebar footer     | Hide project and thread names (`Alt+Shift+P`)                                            | `privacyMode.ts`, `customUi.css`      |
-| Sidebar top        | Today's recurring jobs, with a run button on each                                        | `TodayPanel.tsx`                      |
-| Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes                        | `SidebarThreadEnhancements.tsx`       |
-| Chat header        | LinkedIn quota and Moxel reel stats in their projects                                    | `ProjectHeaderTicker.tsx`             |
-| Chat header        | Child thread count, list and "sum up" button                                             | `FanOutBoard.tsx`                     |
-| Thread details     | Session and weekly limits as two plain bars with a pace marker, instead of a dropdown    | `ThreadLimits.tsx`                    |
-| Above the composer | Surf live view and approval cards                                                        | `SurfInlineDock.tsx`                  |
-| Composer           | Four quick prompts when the text has an X or GitHub link                                 | `LinkTriageChips.tsx`                 |
-| Chat               | Star drift background                                                                    | `StarDrift.tsx`, `starDriftEngine.ts` |
-| Chat               | "MCP server needs a sign-in" notices are hidden                                          | `hiddenNotices.ts`                    |
+| Where              | What                                                                                     | File                                       |
+| ------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Sidebar footer     | Notice with an Update button when T3 Code is newer than this build                       | `CustomUiUpdateNotice.tsx`                 |
+| Sidebar footer     | Open Surf button, with a profile menu sorted by most used                                | `SurfFooterPill.tsx`                       |
+| Sidebar footer     | Claude session usage left per account, with the week as the inner ring. Click to refresh | `LimitsStrip.tsx`                          |
+| Sidebar footer     | Hide project and thread names (`Alt+Shift+P`)                                            | `privacyMode.ts`, `customUi.css`           |
+| Sidebar top        | Today's recurring jobs, with a run button on each                                        | `TodayPanel.tsx`                           |
+| Thread rows        | Clock badge on a running thread that has been quiet for 5 minutes                        | `SidebarThreadEnhancements.tsx`            |
+| Chat header        | LinkedIn quota and Moxel reel stats in their projects                                    | `ProjectHeaderTicker.tsx`                  |
+| Chat header        | Child thread count, list and "sum up" button                                             | `FanOutBoard.tsx`                          |
+| Thread details     | Session and weekly limits as two plain bars with a pace marker, instead of a dropdown    | `ThreadLimits.tsx`                         |
+| Above the composer | Surf live view and approval cards                                                        | `SurfInlineDock.tsx`                       |
+| Composer           | Four quick prompts when the text has an X or GitHub link                                 | `LinkTriageChips.tsx`                      |
+| Composer           | Fast and Heavy model buttons (`Alt+1`, `Alt+2`, `Alt+Q`), favorite models (`Alt+M`)      | `QuickModelPresets.tsx`, `modelPresets.ts` |
+| Chat               | Star drift background                                                                    | `StarDrift.tsx`, `starDriftEngine.ts`      |
+| Chat               | "MCP server needs a sign-in" notices are hidden                                          | `hiddenNotices.ts`                         |
 
 A sign-in card still shows when you asked an agent to add that MCP server.
 

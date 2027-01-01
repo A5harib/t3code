@@ -8,6 +8,7 @@ import {
   collectEligibleModels,
   doesSelectionMatchPreset,
   matchModelPresetHotkey,
+  nextFavoriteModel,
   resolveModelPreset,
 } from "./modelPresets";
 
@@ -205,6 +206,79 @@ describe("modelPresets", () => {
         pinned,
       ),
     ).toBe(true);
+  });
+
+  describe("nextFavoriteModel", () => {
+    const options = new Map(
+      entries.map((entry) => [
+        entry.instanceId,
+        entry.models.map(({ slug, name }) => ({ slug, name, isCustom: false })),
+      ]),
+    );
+    const favorite = (provider: string, model: string) => ({
+      provider: provider as ProviderInstanceId,
+      model,
+    });
+    const next = (
+      favorites: ReadonlyArray<ReturnType<typeof favorite>>,
+      current: readonly [string, string],
+      getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null,
+    ) =>
+      nextFavoriteModel({
+        favorites,
+        providerInstanceEntries: entries,
+        modelOptionsByInstance: options,
+        selection: { instanceId: current[0] as ProviderInstanceId, model: current[1] },
+        getModelDisabledReason,
+      });
+    const starred = [
+      favorite("opencode", "opencode/nemotron-3.5-lightning-free"),
+      favorite("claudeAgent", "claude-opus-5-6"),
+      favorite("claudeAgent_claudia", "claude-opus-5-6"),
+      favorite("antigravity", "gemini-helium"),
+      favorite("antigravity", "removed-model"),
+    ];
+
+    it("goes round every usable favorite in picker order, whatever the provider", () => {
+      const seen: string[] = [];
+      let current: readonly [string, string] = ["antigravity", "gemini-helium"];
+      for (let i = 0; i < 3; i += 1) {
+        const picked = next(starred, current)!;
+        current = [picked.instanceId, picked.model];
+        seen.push(picked.model);
+      }
+      expect(seen).toEqual([
+        "claude-opus-5-6",
+        "opencode/nemotron-3.5-lightning-free",
+        "gemini-helium",
+      ]);
+    });
+
+    it("starts at the first favorite when the current model is not one", () => {
+      expect(next(starred, ["claudeAgent", "claude-haiku-5-5"])?.model).toBe("gemini-helium");
+    });
+
+    it("skips a favorite this thread can't use", () => {
+      const picked = next(starred, ["antigravity", "gemini-helium"], (instanceId) =>
+        instanceId === "claudeAgent" ? "Locked" : null,
+      );
+      expect(picked?.instanceId).toBe("opencode");
+    });
+
+    it("does nothing without another favorite", () => {
+      expect(next([], ["antigravity", "gemini-helium"])).toBeNull();
+      expect(
+        next([favorite("antigravity", "gemini-helium")], ["antigravity", "gemini-helium"]),
+      ).toBeNull();
+    });
+  });
+
+  it("matches Alt+M for favorites and leaves Ctrl+Shift+M to the model picker", () => {
+    const key = { shiftKey: false, ctrlKey: false, metaKey: false, code: "KeyM", key: "m" };
+    expect(matchModelPresetHotkey({ ...key, altKey: true })).toBe("cycle-favorites");
+    expect(
+      matchModelPresetHotkey({ ...key, altKey: false, ctrlKey: true, shiftKey: true }),
+    ).toBeNull();
   });
 
   it("matches Alt+1, Alt+2, and Alt+Q without overlapping other modifiers", () => {

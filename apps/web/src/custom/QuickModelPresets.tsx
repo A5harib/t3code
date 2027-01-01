@@ -1,15 +1,20 @@
 /* oxlint-disable t3code/no-untranslated-copy -- personal custom UI layer */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { FlameIcon, RotateCcwIcon, ShieldCheckIcon, ZapIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 import { useComposerDraftStore, type ComposerThreadTarget } from "~/composerDraftStore";
+import { BackgroundThreadContext } from "~/components/chat/backgroundThread";
 import type { ChatComposerProps } from "~/components/chat/ChatComposer";
 import { useApplyThreadModelPick } from "~/components/chat/useApplyThreadModelPick";
 import { Button } from "~/components/ui/button";
 import { Popover, PopoverPopup } from "~/components/ui/popover";
+import { useEnvironmentModelPreferences } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { isHTMLElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
+import { isInSideChatPane } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
 import type { AppModelOption } from "~/modelSelection";
 import type { ProviderInstanceEntry } from "~/providerInstances";
@@ -21,6 +26,7 @@ import {
   getSelectedReasoningValue,
   matchModelPresetHotkey,
   mergeReasoningOption,
+  nextFavoriteModel,
   resolveModelPreset,
   updateModelPresetSlot,
   useModelPresetsPreferences,
@@ -30,6 +36,7 @@ import {
 } from "./modelPresets";
 
 export interface QuickModelPresetsProps {
+  readonly environmentId: EnvironmentId;
   readonly routeKind: "server" | "draft";
   readonly routeThreadRef: ComposerThreadTarget;
   readonly draftId?: ChatComposerProps["draftId"];
@@ -56,7 +63,7 @@ function formatPresetSummary(preset: ResolvedModelPreset | null): string {
 }
 
 function isEditableNonComposerTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!isHTMLElementOfAnyWindow(target)) return false;
   if (target.tagName === "SELECT") return true;
   if (target.closest("[data-shortcut-recorder='true']")) return true;
   return false;
@@ -244,6 +251,7 @@ function PresetSlotEditor({
 
 export function QuickModelPresets(props: QuickModelPresetsProps) {
   const {
+    environmentId,
     routeKind,
     routeThreadRef,
     draftId,
@@ -260,6 +268,9 @@ export function QuickModelPresets(props: QuickModelPresetsProps) {
   const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null);
   const preferences = useModelPresetsPreferences();
   const applyThreadModelPick = useApplyThreadModelPick();
+  const { favorites } = useEnvironmentModelPreferences(environmentId);
+  const backgroundThread = use(BackgroundThreadContext);
+  const view = useOwnerWindow();
 
   const candidates = collectEligibleModels(
     providerInstanceEntries,
@@ -307,12 +318,27 @@ export function QuickModelPresets(props: QuickModelPresetsProps) {
   });
 
   const handleHotkey = useStableCallback((event: KeyboardEvent) => {
-    if (disabled || candidates.length === 0) return;
+    if (disabled) return;
+    // A side chat answers only while it has focus, and a thread hidden under Settings never does.
+    if (backgroundThread !== isInSideChatPane(event.target)) return;
     if (isEditableNonComposerTarget(event.target)) return;
     const action = matchModelPresetHotkey(event);
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
+    if (event.repeat) return;
+    if (action === "cycle-favorites") {
+      const next = nextFavoriteModel({
+        favorites,
+        providerInstanceEntries,
+        modelOptionsByInstance,
+        selection: selectedModelSelection,
+        getModelDisabledReason,
+      });
+      // The picker's own handler, so each model comes back with the thinking level it last had.
+      if (next) onProviderModelSelect(next.instanceId, next.model, { focusComposer: true });
+      return;
+    }
     if (action === "fast") {
       applyPreset(fastPreset);
     } else if (action === "heavy") {
@@ -322,13 +348,13 @@ export function QuickModelPresets(props: QuickModelPresetsProps) {
     }
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds global window keydown listener for Alt+1, Alt+2, and Alt+Q model preset shortcuts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- binds the window keydown listener for the Alt+1, Alt+2, Alt+Q and Alt+M model shortcuts
   useEffect(() => {
-    window.addEventListener("keydown", handleHotkey, true);
+    view.addEventListener("keydown", handleHotkey, true);
     return () => {
-      window.removeEventListener("keydown", handleHotkey, true);
+      view.removeEventListener("keydown", handleHotkey, true);
     };
-  }, [handleHotkey]);
+  }, [handleHotkey, view]);
 
   if (candidates.length === 0) return null;
 

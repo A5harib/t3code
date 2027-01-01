@@ -1,3 +1,4 @@
+import { providerModelKey } from "@t3tools/client-runtime/model-ordering";
 import { isReasoningControl } from "@t3tools/client-runtime/model-traits";
 import type {
   ProviderOptionDescriptor,
@@ -10,7 +11,7 @@ import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { useSyncExternalStore } from "react";
 
 import type { AppModelOption } from "~/modelSelection";
-import type { ProviderInstanceEntry } from "~/providerInstances";
+import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "~/providerInstances";
 
 export type ModelPresetSlot = "fast" | "heavy";
 
@@ -465,14 +466,48 @@ export function mergeReasoningOption(
   return [...rest, { id: optionId, value: optionValue }];
 }
 
-export type PresetHotkeyAction = "fast" | "heavy" | "toggle";
-
 /**
- * Easy, non-overlapping shortcuts on Windows/macOS:
- * - Alt+1: switch to Fast model preset
- * - Alt+2: switch to Heavy model preset
- * - Alt+Q: toggle between Fast and Heavy model presets
+ * The favorite after the selected model, in the order the picker's Favorites tab lists them.
+ * Skips favorites that can't be picked now. Null when there is nothing else to switch to.
  */
+export function nextFavoriteModel(input: {
+  readonly favorites: ReadonlyArray<{
+    readonly provider: ProviderInstanceId;
+    readonly model: string;
+  }>;
+  readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
+  readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<AppModelOption>>;
+  readonly selection: Pick<ModelSelection, "instanceId" | "model">;
+  readonly getModelDisabledReason?:
+    | ((instanceId: ProviderInstanceId, model: string) => string | null)
+    | undefined;
+}): { readonly instanceId: ProviderInstanceId; readonly model: string } | null {
+  const favoriteKeys = new Set(
+    input.favorites.map((favorite) => providerModelKey(favorite.provider, favorite.model)),
+  );
+  const models = input.providerInstanceEntries
+    .filter(isProviderInstancePickerReady)
+    .flatMap(({ instanceId }) =>
+      (input.modelOptionsByInstance.get(instanceId) ?? [])
+        .filter(
+          (option) =>
+            favoriteKeys.has(providerModelKey(instanceId, option.slug)) &&
+            !option.isUnavailable &&
+            !input.getModelDisabledReason?.(instanceId, option.slug),
+        )
+        .map((option) => ({ instanceId, model: option.slug })),
+    );
+  const current = models.findIndex(
+    (model) =>
+      model.instanceId === input.selection.instanceId && model.model === input.selection.model,
+  );
+  if (models.length === 0 || (current === 0 && models.length === 1)) return null;
+  return models[(current + 1) % models.length]!;
+}
+
+export type PresetHotkeyAction = "fast" | "heavy" | "toggle" | "cycle-favorites";
+
+/** Alt+1 Fast, Alt+2 Heavy, Alt+Q toggles the two, Alt+M cycles the models starred in the picker. */
 export function matchModelPresetHotkey(event: {
   readonly altKey: boolean;
   readonly shiftKey: boolean;
@@ -487,5 +522,6 @@ export function matchModelPresetHotkey(event: {
   if (event.code === "Digit1" || event.key === "1") return "fast";
   if (event.code === "Digit2" || event.key === "2") return "heavy";
   if (event.code === "KeyQ" || event.key.toLowerCase() === "q") return "toggle";
+  if (event.code === "KeyM" || event.key.toLowerCase() === "m") return "cycle-favorites";
   return null;
 }
